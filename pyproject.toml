@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gcseg"
+version = "0.1.0"
+description = "Reusable 3D segmentation methods for light-sheet volumes (germinal centres), with thin front-end adapters (arivis Pro, CLI)."
+readme = "README.md"
+requires-python = ">=3.8"
+dependencies = ["numpy", "scipy", "scikit-image"]
+# license: TODO choose before publishing (e.g. MIT / BSD-3 / Apache-2.0)
+
+[project.optional-dependencies]
+io = ["tifffile", "matplotlib"]
+zarr = ["zarr>=3", "tifffile"]
+
+[project.scripts]
+gcseg = "gcseg.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["arivis: needs a running arivis Pro (skipped otherwise)"]

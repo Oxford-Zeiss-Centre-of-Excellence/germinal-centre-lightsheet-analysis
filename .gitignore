@@ -1,0 +1,22 @@
+# raw / derived imaging data (hundreds of GB) and videos
+data/
+Videos/
+*.tif
+*.tiff
+*.zarr/
+*.npz
+*.npy
+
+# environments / caches
+.pixi/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.claude/
+
+# third-party reference material (ZEISS sample scripts) - keep out of the repo
+*.zip
+cellpose_*
+.scratch/
+__pycache__/
+*.egg-info/
