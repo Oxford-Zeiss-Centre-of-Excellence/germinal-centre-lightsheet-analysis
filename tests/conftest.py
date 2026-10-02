@@ -54,3 +54,10 @@ def make_phantom(shape=(48, 120, 120), voxel_um=(4.0, 9.6, 9.6), seed=0):
 @pytest.fixture(scope="session")
 def phantom():
     return make_phantom()
+
+
+@pytest.fixture(autouse=True)
+def _isolated_run_dir(tmp_path, monkeypatch):
+    """Tests must never write QA runs into the real <repo>/runs folder (bridge.save_run reads this at call time)."""
+    monkeypatch.setenv("GCSEG_RUN_DIR", str(tmp_path / "runs"))
+    monkeypatch.setenv("GCSEG_REGISTRY", str(tmp_path / "registry.yaml"))      # never touch the user's registry

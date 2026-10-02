@@ -19,7 +19,16 @@ from gcseg_arivis.ui_spec import split_ui_values, ui_params
 VOX = (4.0, 9.6, 9.6)
 Bounds = namedtuple("Bounds", "x1 x2 y1 y2 z1 z2 t1 t2")
 PixelSize = namedtuple("PixelSize", "x y z")
-FAST = dict(Min_volume_um3=5e4, Advanced_Edge_margin_um=20.0, Advanced_Level_sigma_um=200.0, Advanced_Planes_per_transfer=24)
+FAST_PARAMS = dict(min_vol_um3=5e4, edge_margin_um=20.0, level_sigma_um=200.0)
+
+
+def fast_ui(tmp_path):
+    """UI values for main(): panel defaults + Config_file -> a YAML holding the (test-sized) method parameters."""
+    from gcseg_studio.config import SampleConfig
+    cfg = SampleConfig(str(tmp_path / "S.gcseg.yaml"))
+    cfg.set(params=FAST_PARAMS, framework={"slab_z": 24})
+    cfg.save(event="test")
+    return dict({u.ui_name: u.default for u in ui_params("gc_subtraction")}, Config_file=cfg.path)
 
 
 class FakeInput:
@@ -94,18 +103,17 @@ def test_checked_in_script_is_current():
         "stale: run `pixi run gen-arivis --all`"
 
 
-def test_ui_spec_matches_method():
+def test_ui_spec_is_the_slim_studio_panel():
+    """arivis panel = channels + Config_file + Open_GC_Studio + GPU; method parameters live in the per-data YAML."""
     ups = ui_params("gc_subtraction")
-    m = get_method("gc_subtraction")
     names = [u.ui_name for u in ups]
-    assert names[:len(m.roles)] == ["GC_channel", "Reference_channel"]            # channels first, human-facing
-    first_adv = min(i for i, n in enumerate(names) if n.startswith("Advanced_"))
-    assert all(n.startswith("Advanced_") for n in names[first_adv:])                  # basic before advanced
-    assert all(u.description.startswith("[ADVANCED | ") for u in ups if u.ui_name.startswith("Advanced_"))
-    assert all(u.description.startswith("[") and "default" in u.description.split("]")[0] for u in ups)   # bracket hint
-    assert all(n.isidentifier() and n.isascii() for n in names)                  # arivis calls main(Name = value)
-    ch, mp, fw = split_ui_values("gc_subtraction", {})
-    assert ch == {"gc": 1, "ref": 0} and mp == m.defaults() and set(fw) == {p.name for p in FRAMEWORK_PARAMS}
+    assert names == ["GC_channel", "Reference_channel", "Config_file", "Open_GC_Studio", "Advanced_Use_GPU"]
+    assert all(u.description.startswith("[") for u in ups)
+    assert all(n.isidentifier() and n.isascii() for n in names)
+    ch, mp, fw, extra = split_ui_values("gc_subtraction", {})
+    assert ch == {"gc": 1, "ref": 0} and mp == {} and set(fw) == {"use_gpu"} and extra == {"config": "", "studio": False}
+    full = [u.ui_name for u in ui_params("gc_subtraction", full=True)]
+    assert "Seed_threshold" in full and len(full) > 10
 
 
 def test_generated_script_parameters_are_arivis_legal(script):
@@ -115,18 +123,20 @@ def test_generated_script_parameters_are_arivis_legal(script):
     assert mod.main.is_arivis_param
     assert set(params) == set(inspect.signature(mod.main).parameters) == set(desc)
     for k, v in params.items():
-        assert isinstance(v, ap.param_range), k
-        assert None not in (v.Value, v.Min, v.Max) and v.Min <= v.Value <= v.Max, k
+        assert type(v) in (ap.param_range, str, bool), k
+        if isinstance(v, ap.param_range):
+            assert None not in (v.Value, v.Min, v.Max) and v.Min <= v.Value <= v.Max, k
+    assert params["Config_file"] == "" and params["Open_GC_Studio"] is False
 
 
 @pytest.mark.parametrize("origin", [(0, 0, 0), (100, 50, 7)])
-def test_bridge_matches_library_and_covers_volume(script, phantom, origin):
+def test_bridge_matches_library_and_covers_volume(script, phantom, origin, tmp_path):
     mod, state = script
     ch1, ch2, _ = phantom
     up = lambda a: np.repeat(np.repeat(np.repeat(a, 2, 0), 2, 1), 2, 2)
     f1, f2 = up(ch1), up(ch2)
     state.input = FakeInput([f1, f2], origin)
-    mod.main(**dict({u.ui_name: u.default for u in ui_params("gc_subtraction")}, **FAST))   # main() has no defaults
+    mod.main(**fast_ui(tmp_path))                                                 # main() has no defaults
 
     nz, ny, nx = f1.shape
     ox, oy, oz = origin
@@ -149,6 +159,7 @@ def test_bridge_matches_library_and_covers_volume(script, phantom, origin):
 
 def test_zpipeline_bundle_is_portable_and_current():
     import json
+    import re
     import zipfile
     path = generate.zpipeline_path("gc_subtraction")
     assert open(path, "rb").read() == generate.render_zpipeline("gc_subtraction"), "stale: run `pixi run gen-arivis --all`"
@@ -161,7 +172,10 @@ def test_zpipeline_bundle_is_portable_and_current():
     assert 'name="Python Segmenter - GC subtraction"' in xml and '"n":"Python Segmenter - GC subtraction"' in xml
     assert spec["name"] == "GC subtraction"
     assert not [f for f in os.listdir(os.path.dirname(path)) if f.endswith(".pipeline")], "only .zpipeline bundles are shipped"
-    assert "arivis.analysis.store.ExportLabelImages" in xml                       # label export node from the template
+    ops = re.findall(r'<operation type-id="([^"]+)"', xml)
+    assert ops == ["arivis.analysis.selection", "arivis.analysis.segmentation.PythonSegmentationScriptingOperation",
+                   "arivis.analysis.store.StoreObjects", "arivis.analysis.endOfPipeline"], ops          # no filter, no export
+    assert len(z.namelist()) == len(set(z.namelist()))                                # no duplicate zip entries
     assert "FeatureFilter" not in xml and "Feature Filter" not in xml            # volume filtering is done in the script
     assert not any("__pycache__" in n for n in z.namelist())                    # 'include entire folder' OFF
     assert z.read("operation-2/gc_subtraction.py").decode() == generate.render_script("gc_subtraction")
@@ -199,6 +213,11 @@ def test_arivis_parameter_extraction_replay():
     sig, desc = mod.main.arivis_param, mod.main.arivis_param_description
     assert mod.main.is_arivis_param and len(sig) == len(inspect.signature(mod.main).parameters)
     for name, pr in sig.items():
+        if type(pr) in (str, bool):
+            v = ('"' + pr + '"') if isinstance(pr, str) else ("true" if pr else "false")
+            json.loads('{"name":"%s","defaultValue":%s,"type":"%s","description":"%s"}' % (
+                name, v, type(pr).__name__, desc[name]))
+            continue
         assert type(pr) is ap.param_range
         members = {k: v for k, v in inspect.getmembers(pr) if not k.startswith("__")}
         assert set(members) == {"Value", "Min", "Max"}                    # any other public member -> UI skipped
@@ -218,7 +237,8 @@ def test_script_follows_arivis_extractor_rules():
     main = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "main"][0]
     assert main.args.defaults == [] and main.args.kw_defaults == [], "main() must not have default values"
     assert "PR = " not in src and "PR(" not in src, "do not alias arivis_parameter.param_range"
-    assert src.count("=arivis_parameter.param_range(") == len(ui_params("gc_subtraction"))
+    numeric = [u for u in ui_params("gc_subtraction") if not isinstance(u.default, (bool, str))]
+    assert src.count("=arivis_parameter.param_range(") == len(numeric)
 
 
 def test_decorator_layout_matches_what_arivis_can_parse():
@@ -265,8 +285,74 @@ def test_zpipeline_parameters_match_the_format_arivis_exports():
     assert real_p and my_p
     assert all(set(p) == {"Name", "DefaultValue", "Min", "Max", "Type", "Value"} for p in my_p)
     assert set(real_p[0]) == set(my_p[0])                                    # same keys as arivis writes
-    assert {type(v) for v in real_p[0].values()} == {type(v) for v in my_p[0].values()}
+    num = [p for p in my_p if p["Type"] in ("int", "float")]
+    assert {type(v) for v in real_p[0].values()} == {type(v) for v in num[0].values()}
     by = {p["Name"]: p for p in my_p}
-    assert by["GC_channel"]["Type"] == "int" and by["Seed_threshold"]["Type"] == "float"
+    assert by["GC_channel"]["Type"] == "int" and by["Config_file"]["Type"] == "str"
+    assert by["Open_GC_Studio"]["Type"] == "bool"
     assert [p["Name"] for p in my_p] == [u.ui_name for u in ui_params("gc_subtraction")]
     assert '"Scaling": 0.5' in mine or '"Scaling":0.5' in mine                # shipped default
+
+
+def test_bridge_saves_qa_run_and_ortho_renders(script, phantom, tmp_path, monkeypatch):
+    """No arivis export node: the script saves its own labels; arivis-ortho renders projections from them."""
+    import json
+    import tifffile
+    import gcseg_arivis.bridge as bridge
+    from gcseg_arivis import ortho
+    monkeypatch.setenv("GCSEG_RUN_DIR", str(tmp_path / "runs"))
+    mod, state = script
+    ch1, ch2, _ = phantom
+    up = lambda a: np.repeat(np.repeat(np.repeat(a, 2, 0), 2, 1), 2, 2)
+    f1, f2 = up(ch1), up(ch2)
+    state.input = FakeInput([f1, f2])
+    mod.main(**fast_ui(tmp_path))
+    run = ortho.latest_run(str(tmp_path / "runs"))
+    meta = json.load(open(os.path.join(run, "run.json")))
+    lab = tifffile.imread(os.path.join(run, "labels.tif"))
+    assert meta["n_objects"] == lab.max() == 3 and list(lab.shape) == meta["labels_shape_zyx"]
+    raw = str(tmp_path / "raw.tif")
+    tifffile.imwrite(raw, np.stack([f1, f2], axis=1), imagej=True, metadata={"axes": "ZCYX"})
+    out, _ = ortho.render(run, raw)
+    assert os.path.getsize(out) > 10000
+
+
+def test_ortho_maps_a_cropped_scaled_run_onto_the_raw_stack():
+    """Crop at input offset 10 (input grid 2x coarser than raw), labels binned 2x more: label voxel 0 -> raw 40+2."""
+    from gcseg_arivis import ortho
+    idx = ortho._raw_index(3, 10, 2, 9.6, 4.8, 1000)
+    assert list(idx) == [22, 26, 30]
+
+
+def _phantom_input(phantom):
+    ch1, ch2, _ = phantom
+    up = lambda a: np.repeat(np.repeat(np.repeat(a, 2, 0), 2, 1), 2, 2)
+    return FakeInput([up(ch1), up(ch2)])
+
+
+def test_run_auto_saves_into_the_yaml(script, phantom, tmp_path):
+    """Every arivis run appends a 'run' history entry (object count, input shape) to the per-data YAML."""
+    import yaml
+    mod, state = script
+    state.input = _phantom_input(phantom)
+    ui = fast_ui(tmp_path)
+    mod.main(**ui)
+    doc = yaml.safe_load(open(ui["Config_file"], encoding="utf-8"))
+    last = doc["history"][-1]
+    assert last["event"] == "run" and last["source"] == "arivis" and last["n_objects"] == 3
+    assert doc["params"]["min_vol_um3"] == 5e4
+
+
+def test_fingerprint_auto_load_without_config_path(script, phantom, tmp_path):
+    """Config_file empty: the run finds the YAML via the registry fingerprint (shape/channels)."""
+    import yaml
+    from gcseg_studio import registry
+    mod, state = script
+    state.input = _phantom_input(phantom)
+    shape = state.input.chans[0].shape
+    ui = fast_ui(tmp_path)
+    registry.remember(ui["Config_file"], (shape[0], 2, shape[1], shape[2]))
+    ui["Config_file"] = ""
+    mod.main(**ui)
+    doc = yaml.safe_load(open(str(tmp_path / "S.gcseg.yaml"), encoding="utf-8"))
+    assert doc["history"][-1]["event"] == "run"

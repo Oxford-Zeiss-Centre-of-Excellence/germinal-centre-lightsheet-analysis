@@ -7,6 +7,7 @@ Python library (`gcseg`) with a ready-to-import **arivis Pro 4.4** pipeline and 
 
 - [How it works](#how-it-works)
 - [Quick start: arivis Pro](#quick-start-arivis-pro)
+- [Per-sample parameters: GC Studio](#per-sample-parameters-gc-studio)
 - [Quick start: command line](#quick-start-command-line)
 - [Repository layout](#repository-layout)
 - [Development](#development)
@@ -28,8 +29,10 @@ share the same autofluorescence, scattering and depth shading, so the reference 
    (Gaussian, `Background sigma`, 100 µm) taken over tissue voxels that are *not* likely GCs (below
    `Background peak cap`, 0.3), in two passes. A broad glow is part of its own average and cancels; a compact
    GC is excluded from the average and keeps its height. Keep the sigma larger than a GC radius; 0 turns the step off.
-5. **3D hysteresis**: seed 0.5, grow 0.3, inside the tissue minus a 30 µm rim, then a minimum volume, hole filling
-   and labelling.
+5. **Local contrast** (`Local contrast sigma`, 150 µm): the background-corrected excess is divided by its local robust
+   spread, so each GC is judged against its own neighbourhood (a local z-score). 0 turns this off.
+6. **3D hysteresis**: seed 5, grow 2 (z units; about 0.5 / 0.3 with local contrast off), inside the tissue minus a
+   30 µm rim, then minimum/maximum volume, hole filling and labelling. A mismatch between mode and thresholds is refused.
 
 Known limits: a glow with an abrupt edge can leave thin rim objects along that edge; faint GCs in dark follicles
 may need a slightly lower seed threshold.
@@ -70,14 +73,16 @@ pixi install -e gpu     # optional: NVIDIA GPU env (cupy 12), see "Which interpr
    `C:\Users\<you>\Documents`, can fill C:, after which runs hang silently.
 3. Open your `.sis`. In the Analysis panel, **import**
    [`adapters/arivis/pipelines/gc_subtraction.zpipeline`](adapters/arivis/pipelines/gc_subtraction.zpipeline).
-   The bundle contains Input ROI > Python Segmenter - GC subtraction > Object Feature Filter >
-   Export Segments to Labeled Images > Store Objects.
+   The bundle contains Input ROI > Python Segmenter - GC subtraction > Store Objects. The arivis panel only holds the
+   channels, `Config_file`, `Open_GC_Studio` and the GPU switch; the method parameters live in the sample's
+   `<sample>.gcseg.yaml` (see [GC Studio](#per-sample-parameters-gc-studio)).
 4. Check the Input ROI **Scaling**. It ships at 50 %, which sends 8x less data over arivis's slow script pipe.
-   Set the label export path for this sample, check that the parameters are filled in, then run.
+   Run. The script loads the YAML (from `Config_file`, or found by the data's shape fingerprint when it is empty),
+   and appends a `run` entry to it. Tick `Open_GC_Studio` to tune on a crop of the arivis data before the run
+   (Cancel aborts the run). Each run also saves a QA copy of its labels to `runs/<time>_gc_subtraction/`.
 
-Alternatively, with arivis open, `pixi run arivis-batch data/<sample>/<sample>.sis` does steps 3–4: it imports the
-bundle, sets the export path, runs, and renders `data/<sample>/<sample>_gc_subtraction_ortho.png`
-(XY/XZ/YZ projections).
+QA check after a run: `pixi run arivis-ortho --raw data/<sample>.tif` renders XY/XZ/YZ projections of the GC channel
+with the labels from the latest `runs/` folder, written to `data/<sample>/<sample>_gc_subtraction_ortho.png`.
 
 **Which interpreter.** Both envs are Python 3.8 with the same packages, and both give the same results.
 
@@ -95,6 +100,25 @@ other files: it imports `gcseg` / `gcseg_arivis` from the pixi env. So on anothe
 
 Details and troubleshooting: [docs/arivis_pixi_setup.md](docs/arivis_pixi_setup.md). Known arivis pitfalls:
 [docs/arivis_gotchas.md](docs/arivis_gotchas.md). The run log is written to `%TEMP%\gcseg_arivis.log`.
+
+## Per-sample parameters: GC Studio
+
+Every sample carries its parameters in a sibling YAML next to the data: `data/M434F/M434F.sis` and `data/M434F.tif`
+both map to `M434F.gcseg.yaml`. It stores the method, channels, the true full-resolution calibration and only the
+values that differ from the method defaults, plus a capped history of edits and runs. Unknown keys and out-of-range
+values are rejected, so a typo cannot silently fall back to a default.
+
+```powershell
+pixi run gc-studio data/M434F/M434F.sis                         # tune on a live crop preview; values auto-save
+pixi run gc-studio data/X.sis --calibration 2.0 4.794 4.794     # set the voxel size (Z Y X, µm) if the file lacks it
+```
+
+GC Studio shows the parameters (basic and Advanced) next to an XY slice and a MIP of a crop with the label outlines.
+Each change re-runs the crop in the background and is written to the YAML after a short pause, so there is no save
+button and nothing to re-enter next time. Opening a sample also registers its fingerprint (shape, dtype, voxel size)
+in `%APPDATA%\gcseg\known_data.yaml`; this is how an arivis run finds the YAML without a path, because a running
+arivis script cannot see its document's file name. The calibration is scaled to whatever grid arivis sends (e.g. a
+50 % Input ROI), so the thresholds in µm stay valid.
 
 ## Quick start: command line
 
@@ -116,6 +140,7 @@ src/gcseg/                library: no arivis imports, Python >= 3.8
   runner.py               slab-wise read -> bin -> method -> upsampled labels (used by every front end)
   params.py, registry.py  declarative Param/Role specs, method registry
   io/, viz.py, cli.py     TIFF/Zarr readers, thumbnails, `gcseg` command
+src/gcseg_studio/         GC Studio: per-sample YAML, fingerprint registry, crop preview, PyQt dialog
 src/gcseg_arivis/         arivis front end (the only code that imports arivis)
   bridge.py               arivis I/O <-> runner (progress, logging)
   generate.py, ui_spec.py generate the Python Segmenter script and .zpipeline from a method's spec
@@ -133,6 +158,7 @@ pixi run test             # offline tests (fake arivis API plus the real arivis_
 pixi run gen-arivis --all # regenerate scripts and bundles after changing a method (tests fail if stale)
 pixi run arivis-regress   # live tests against a running arivis (throwaway pipeline, document untouched)
 pixi run arivis-params adapters/arivis/scripts/gc_subtraction.py   # which parameters arivis sees
+pixi run arivis-inspect data/T1014F/T1014F.sis                      # read-only: pipelines, audit trail, objects (no arivis needed)
 pixi run arivis-batch data/T1014F/T1014F.sis data/M434F/M434F.sis  # run the bundle in arivis + ortho projections
 ```
 
@@ -150,5 +176,6 @@ New methods: [docs/adding_a_method.md](docs/adding_a_method.md). Read
 | Doc | What it covers |
 |---|---|
 | [docs/arivis_pixi_setup.md](docs/arivis_pixi_setup.md) | Interpreter setup, importing the bundle, scaling, troubleshooting |
+| [docs/formats/arivis.md](docs/formats/arivis.md) | arivis document format: .sis header, pipelines + audit trail in .metadata, object store (read-only reader `pixi run arivis-inspect`) |
 | [docs/arivis_gotchas.md](docs/arivis_gotchas.md) | Parameter-parser rules, DLL crash, pipe throughput, API facts |
 | [docs/adding_a_method.md](docs/adding_a_method.md) | Writing and registering a new method, generating its arivis GUI |

@@ -9,7 +9,7 @@ from collections import namedtuple
 from gcseg import FRAMEWORK_PARAMS, get_method
 
 UiParam = namedtuple("UiParam", "ui_name kind target default min max description")
-# kind: 'role' | 'method' | 'frame'; target: role / parameter name (without adv_ prefix)
+# kind: 'role' | 'method' | 'frame' | 'config' (str) | 'studio' (bool); target: role / parameter name
 
 
 def _ident(label):
@@ -36,8 +36,29 @@ def _with_unit(label, unit):
     return label + " " + unit if unit in ("um", "um3") else label
 
 
-def ui_params(method_name):
+STUDIO_UI = True     # arivis panel = channels + config file + studio switch + GPU; method params live in the YAML
+
+
+def ui_params(method_name, full=False):
+    """UI parameters of the generated script. Default (studio mode): channels, Config_file (str), Open_GC_Studio
+    (bool), Advanced_Use_GPU. `full=True`: every method/framework parameter as its own control (legacy)."""
     m = get_method(method_name)
+    if STUDIO_UI and not full:
+        out = []
+        for r in m.roles:
+            hint = "[channel number, 1-based | default %d]" % r.default_channel
+            out.append(UiParam(_ident(r.label or r.name + " channel"), "role", r.name, r.default_channel, 1, 8,
+                               _describe(hint, r.description, False)))
+        out.append(UiParam("Config_file", "config", "config", "", None, None,
+                           "[YAML path | empty = auto] Per-data parameters (data/<sample>/<sample>.gcseg.yaml). Empty: "
+                           "found automatically from the data fingerprint. All method parameters live in this file."))
+        out.append(UiParam("Open_GC_Studio", "studio", "studio", False, None, None,
+                           "[check box] Open GC Studio before the run: edit parameters with a quick preview on this "
+                           "data; values auto-save to the YAML. Run continues when you press Run."))
+        gpu = next(p for p in FRAMEWORK_PARAMS if p.name == "use_gpu")
+        out.append(UiParam("Advanced_Use_GPU", "frame", "use_gpu", gpu.default, gpu.min, gpu.max,
+                           _describe(gpu.hint(), gpu.description, True)))
+        return out
     out = []
     for r in m.roles:
         hint = "[channel number, 1-based | default %d]" % r.default_channel
@@ -59,15 +80,19 @@ def ui_params(method_name):
     return out
 
 
-def split_ui_values(method_name, ui_values):
-    """{ui_name: value} -> (channels {role: 0-based idx}, method params, framework params)."""
-    channels, mp, fw = {}, {}, {}
-    for u in ui_params(method_name):
+def split_ui_values(method_name, ui_values, full=False):
+    """{ui_name: value} -> (channels {role: 0-based idx}, method params, framework params, extras{config, studio})."""
+    channels, mp, fw, extra = {}, {}, {}, {"config": "", "studio": False}
+    for u in ui_params(method_name, full):
         v = ui_values.get(u.ui_name, u.default)
         if u.kind == "role":
             channels[u.target] = int(v) - 1
         elif u.kind == "method":
             mp[u.target] = v
-        else:
+        elif u.kind == "frame":
             fw[u.target] = v
-    return channels, mp, fw
+        elif u.kind == "config":
+            extra["config"] = str(v or "").strip()
+        elif u.kind == "studio":
+            extra["studio"] = bool(v) and str(v).lower() not in ("0", "false")
+    return channels, mp, fw, extra

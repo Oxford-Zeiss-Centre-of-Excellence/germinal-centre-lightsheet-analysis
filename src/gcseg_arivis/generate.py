@@ -94,10 +94,17 @@ def _fmt(v):
     return repr(float(v)) if isinstance(v, float) else repr(v)
 
 
+def _decl(u):
+    """bool -> check box, str -> text box (plain literals); numbers -> param_range (spin box with limits)."""
+    if isinstance(u.default, bool) or isinstance(u.default, str):
+        return "%s=%r" % (u.ui_name, u.default)
+    return "%s=arivis_parameter.param_range(%s, %s, %s)" % (u.ui_name, _fmt(u.default), _fmt(u.min), _fmt(u.max))
+
+
 def render_script(method_name):
     m = get_method(method_name)
     ups = ui_params(method_name)
-    decl = (",\n" + INDENT).join("%s=arivis_parameter.param_range(%s, %s, %s)" % (u.ui_name, _fmt(u.default), _fmt(u.min), _fmt(u.max)) for u in ups)
+    decl = ("," + chr(10) + INDENT).join(_decl(u) for u in ups)
     desc = (",\n" + INDENT).join("%s=%r" % (u.ui_name, u.description) for u in ups)
     sig = ", ".join(u.ui_name for u in ups)      # NO defaults: arivis skips the UI otherwise
     call = ", ".join("%s=%s" % (u.ui_name, u.ui_name) for u in ups)
@@ -130,9 +137,16 @@ def arivis_parameters(method_name):
     Pre-filling it makes the parameters appear right after importing the bundle."""
     out = []
     for u in ui_params(method_name):
-        kind = "float" if isinstance(u.min, float) or isinstance(u.max, float) else "int"
-        out.append({"Name": u.ui_name, "DefaultValue": str(u.default), "Min": float(u.min), "Max": float(u.max),
-                    "Type": kind, "Value": str(u.default)})
+        if isinstance(u.default, bool):
+            v = "true" if u.default else "false"
+            out.append({"Name": u.ui_name, "DefaultValue": v, "Min": None, "Max": None, "Type": "bool", "Value": v})
+        elif isinstance(u.default, str):
+            out.append({"Name": u.ui_name, "DefaultValue": u.default, "Min": None, "Max": None, "Type": "str",
+                        "Value": u.default})
+        else:
+            kind = "float" if isinstance(u.min, float) or isinstance(u.max, float) else "int"
+            out.append({"Name": u.ui_name, "DefaultValue": str(u.default), "Min": float(u.min), "Max": float(u.max),
+                        "Type": kind, "Value": str(u.default)})
     return out
 
 
@@ -148,12 +162,10 @@ def _set_script_path(xml, new_path, parameters=None):
     return out
 
 
-# Template = a pipeline exported by arivis itself ("include entire folder" OFF: the script is self-contained, and
-# bundling the folder only adds stale __pycache__ bytecode). Structure: Input ROI > Python Segmenter > Export
-# Segments to Labeled Images > Store Objects (the template's Object Feature Filter is dropped: volume limits are
-# Min/Max volume parameters of the script). The export path is per sample: set it in
-# the GUI or let `pixi run arivis-batch` set it.
-TEMPLATE_ZPIPELINE = "_template_with_export.zpipeline"
+# Template = a pipeline exported by arivis itself ("include entire folder" OFF): Input ROI (50 %) > Python Segmenter
+# > Store Objects. No Feature Filter (volume limits are script parameters) and no label export: the script saves its
+# own label volume for QA (gcseg_arivis.bridge.save_run), rendered by `pixi run arivis-ortho`.
+TEMPLATE_ZPIPELINE = "_template.zpipeline"
 DEFAULT_INPUT_SCALING = 0.5      # arivis delivers data over a ~100 MB/s pipe: 0.5 = 8x less to transfer (see arivis_gotchas.md)
 
 

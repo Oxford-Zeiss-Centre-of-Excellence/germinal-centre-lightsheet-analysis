@@ -126,3 +126,35 @@ window close). It first shows "Could not show output for Operation ..." dialogs,
 "Exception not handled by application" (seen twice, 2026-10-02). Safe pattern: import and run pipelines in the GUI;
 use `pixi run arivis-batch --ortho-only <file.sis>` to render projections from the exported label TIFFs. The live
 parameter test (`arivis-regress`, a throw-away pipeline, no run) has not triggered it.
+
+## 13. Saved pipelines keep old parameter VALUES when the script changes
+
+A pipeline stores each Python Segmenter parameter's value (`Parameters` list). When the script gains a parameter or
+changes a default, arivis keeps the stored values for existing names and gives new names their default. That mix
+can be invalid: after `Local contrast sigma` (default 150 -> z-score feature) was added, a pipeline saved with the
+old `Seed 0.5 / Grow 0.3` (excess-fraction values) segmented nearly all of T1014F (2026-10-02). Rules: re-import the
+regenerated `.zpipeline` after a parameter change (or reset the values in the GUI), and make methods refuse
+inconsistent combinations - `gc_subtraction.check_thresholds` raises a clear error instead of running.
+
+## 14. What a running Python Segmenter can and cannot do (probe, 2026-10-02)
+
+`adapters/arivis/probes/qt_probe.py` (results in `%TEMP%\gcseg_qt_probe.txt`):
+- **PyQt5 windows work** inside a run (pixi env has `pyqt 5.15`); arivis waits while the window is open (29 s, no timeout).
+- **No app-level API inside a run:** `arivis.App.get_active_viewer()` fails with "Remote type arivis.App not found", so the
+  script cannot learn its document's path. Per-sample config must be matched by image-set name or passed explicitly.
+- `get_scaled_input(factor)` is a method of the **OperationContext** (`ctx.get_scaled_input`), not of the input storage.
+- `bool` decorator defaults (`Show_window=True`) render as check boxes.
+
+## 15. Import order: numeric stack BEFORE PyQt5
+
+Importing `PyQt5` first changes the Windows DLL search order; a later `scipy.linalg` import (pulled in by
+`skimage.measure` / `skimage.color`) then dies with the same `0xC06D007F` as in section 2, silently killing the process
+(even pytest). `gcseg_studio.app` therefore imports numpy, scipy.linalg and scikit-image before Qt. Any caller must
+import `gcseg_studio` (or `scipy.linalg`) before its own `from PyQt5 import ...`.
+
+## 16. Keep the QApplication referenced
+
+If the return value of `QApplication(...)` is dropped, PyQt garbage-collects it at once. The next widget then kills
+the process with `0xC0000409` and no traceback, not even with `-X faulthandler`. `gcseg_studio.app.app_instance()`
+keeps it in a module global, so callers may ignore the return value. The Qt test runs in a subprocess for the same
+reason: a hard crash there fails one test instead of the whole pytest run.

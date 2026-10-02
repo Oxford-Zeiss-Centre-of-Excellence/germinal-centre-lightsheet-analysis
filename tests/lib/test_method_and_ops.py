@@ -42,10 +42,15 @@ def _run(phantom, **kw):
 
 
 def test_recovers_phantom_gcs(phantom):
-    lab = _run(phantom)
+    lab = _run(phantom)                                   # default: local z-score contrast (seed 5, grow 2)
     assert lab.dtype == np.uint16 and lab.shape == phantom[0].shape
     assert lab.max() == 3
-    assert _dice(lab > 0, phantom[2]) > 0.8
+    assert _dice(lab > 0, phantom[2]) > 0.65             # z-score outlines are tighter on flat synthetic plateaus
+
+
+def test_recovers_phantom_gcs_excess_fraction_mode(phantom):
+    lab = _run(phantom, contrast_sigma_um=0.0, seed=0.5, grow=0.3)
+    assert lab.max() == 3 and _dice(lab > 0, phantom[2]) > 0.8
 
 
 def test_no_stray_detections(phantom):
@@ -95,9 +100,18 @@ def test_broad_gc_channel_haze_is_not_segmented(phantom):
     assert (no_bg > 0).sum() > 1.5 * truth.sum(), "test haze no longer reproduces the core-cavity false positive"
     lab = m.run({"ref": ch1, "gc": ch2}, VOX, **p)
     assert lab.max() == 3, "haze segmented as extra object(s)"
-    assert _dice(lab > 0, truth) > 0.8
+    assert _dice(lab > 0, truth) > 0.7
 
 
 def test_max_volume_drops_large_objects(phantom):
     assert _run(phantom, max_vol_um3=1.0).max() == 0                           # everything is bigger than 1 um3
     assert _run(phantom, max_vol_um3=0.0).max() == 3                           # 0 = no limit
+
+
+def test_stale_excess_fraction_thresholds_are_refused_in_zscore_mode(phantom):
+    """Regression (T1014F, arivis): a pipeline saved before the contrast mode existed kept Seed 0.5 / Grow 0.3; with the
+    new z-score default that segmented nearly all tissue. It must fail loudly instead."""
+    with pytest.raises(ValueError, match="z-score"):
+        _run(phantom, seed=0.5, grow=0.3)                     # contrast_sigma_um default 150
+    with pytest.raises(ValueError, match="excess-fraction"):
+        _run(phantom, contrast_sigma_um=0.0, seed=5.0, grow=2.0)

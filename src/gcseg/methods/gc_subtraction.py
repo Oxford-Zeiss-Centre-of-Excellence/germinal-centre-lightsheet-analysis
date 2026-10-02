@@ -29,8 +29,8 @@ class GCSubtraction(Method):
         Role("ref", "Channel subtracted as mask; GCs absent here (red, normally 1).", 1, "Reference channel"),
     )
     params = (
-        Param("seed", 0.5, "Hysteresis high threshold on the excess fraction (GC signal not explained by the reference). Raise to be stricter.", 0.0, 10.0, False, "Seed threshold", "fraction"),
-        Param("grow", 0.3, "Hysteresis low threshold; lower grows objects further (too low leaks into green haze).", 0.0, 10.0, False, "Grow threshold", "fraction"),
+        Param("seed", 5.0, "Hysteresis high threshold on the GC contrast: local z-score (default) or, with Local contrast sigma = 0, the excess fraction (use ~0.5 there). Raise to be stricter.", 0.0, 10.0, False, "Seed threshold", "fraction"),
+        Param("grow", 2.0, "Hysteresis low threshold (same units as seed; ~0.3 in excess-fraction mode). Lower grows objects further; too low leaks into haze.", 0.0, 10.0, False, "Grow threshold", "fraction"),
         Param("min_vol_um3", 3.0e4, "Objects smaller than this are dropped. 3e4 um3 is ~39 um across; a median GC is ~2e6 um3 (162 um).", 0.0, 1.0e8, False, "Min volume", "um3"),
         Param("max_vol_um3", 0.0, "0 = NO LIMIT (default). Otherwise objects larger than this are dropped, e.g. merged haze. For scale: the largest GC in T1014F was ~2.2e7 um3 (349 um across); 2.5e7 only catches oversized merges.", 0.0, 1.0e11, False, "Max volume", "um3"),
         Param("edge_margin_um", 30.0, "Ignore this rim just inside the tissue surface.", 0.0, 500.0, True, "Edge margin", "um"),
@@ -39,11 +39,12 @@ class GCSubtraction(Method):
         Param("smooth_um", 7.0, "Gaussian sigma pre-smoothing both channels (noise).", 0.0, 100.0, True, "Smoothing sigma", "um"),
         Param("bg_sigma_um", 100.0, "Gaussian sigma of the masked local background removed from the excess (kills broad haze; keep larger than a GC radius).", 0.0, 2000.0, True, "Background sigma", "um"),
         Param("peak_cap", 0.3, "Excess above this is treated as GC and excluded when estimating the local background.", 0.0, 10.0, True, "Background peak cap", "fraction"),
+        Param("contrast_sigma_um", 150.0, "If > 0 (default 150): divide the background-corrected excess by its local spread (robust z-score over this Gaussian sigma), so GCs are judged against their own neighbourhood; seed/grow are then in z units. 0 = off (excess fraction; seed ~0.5, grow ~0.3).", 0.0, 2000.0, True, "Local contrast sigma", "um"),
         Param("ref_quantile", 0.5, "Gain is fitted on tissue where the reference is above this quantile (reference-bright, GC-free tissue).", 0.0, 0.99, True, "Gain fit quantile", "quantile"),
     )
 
     def feature(self, ref, gc, voxel_um, tissue, smooth_um, gain_sigma_um, level_sigma_um, ref_quantile,
-                workers=None, step=None, bg_sigma_um=100.0, peak_cap=0.3):
+                workers=None, step=None, bg_sigma_um=100.0, peak_cap=0.3, contrast_sigma_um=150.0):
         step = step or (lambda frac, msg="": None)
         b_ref, b_gc = ops.background_level(ref, tissue), ops.background_level(gc, tissue)
         sig = ops.sigma_px(smooth_um, voxel_um)
@@ -68,7 +69,20 @@ class GCSubtraction(Method):
         if bg_sigma_um > 0:
             feat = self.remove_background(feat, tissue, voxel_um, bg_sigma_um, peak_cap, workers)
             step(0.75, "masked local background removed")
+        if contrast_sigma_um > 0:
+            feat = self.local_zscore(feat, tissue, voxel_um, contrast_sigma_um, peak_cap, workers)
+            step(0.8, "local contrast (z-score)")
         return feat
+
+    @staticmethod
+    def local_zscore(feat, tissue, voxel_um, sigma_um, cap, workers=None):
+        """feat / local RMS of feat over non-peak tissue (feat is ~0-mean after background removal). Peaks above `cap`
+        are excluded from the spread estimate so GCs do not inflate their own noise level."""
+        w = tissue & (feat <= cap)
+        var, _sup = ops.local_mean(np.where(w, feat * feat, 0.0), w, voxel_um, sigma_um, workers)
+        sd = np.sqrt(np.maximum(var, 0.0))
+        floor = max(1e-3, float(np.median(sd[tissue])) * 0.2) if tissue.any() else 1e-3
+        return (feat / np.maximum(sd, floor)).astype(np.float32)
 
     @staticmethod
     def remove_background(feat, tissue, voxel_um, sigma_um, cap, workers=None, passes=2):
@@ -83,16 +97,32 @@ class GCSubtraction(Method):
             excluded = out > cap
         return out
 
-    def run(self, volumes, voxel_um, progress=None, workers=None, seed=0.5, grow=0.3, min_vol_um3=3.0e4, max_vol_um3=0.0,
+    @staticmethod
+    def check_thresholds(seed, grow, contrast_sigma_um):
+        """Seed/grow are in z units in local-contrast mode but excess fractions otherwise. A pipeline saved with the
+        old mode keeps 0.5 / 0.3 when the script gains the contrast parameter -> nearly all tissue gets segmented.
+        Refuse that combination instead of producing a wrong result."""
+        if contrast_sigma_um > 0 and (seed < 1.5 or grow < 0.75):
+            raise ValueError(
+                "Seed %.3g / Grow %.3g look like excess-fraction thresholds, but Local contrast sigma = %g um selects "
+                "the z-score feature (typical Seed 5, Grow 2). Set Seed/Grow to z-score values, or set Local contrast "
+                "sigma to 0 to keep the excess-fraction mode." % (seed, grow, contrast_sigma_um))
+        if contrast_sigma_um <= 0 and seed > 3:
+            raise ValueError(
+                "Seed %.3g looks like a z-score threshold, but Local contrast sigma = 0 selects the excess-fraction "
+                "feature (typical Seed 0.5, Grow 0.3)." % seed)
+
+    def run(self, volumes, voxel_um, progress=None, workers=None, seed=5.0, grow=2.0, min_vol_um3=3.0e4, max_vol_um3=0.0,
             edge_margin_um=30.0, gain_sigma_um=60.0, level_sigma_um=150.0, smooth_um=7.0, bg_sigma_um=100.0,
-            peak_cap=0.3, ref_quantile=0.5):
+            peak_cap=0.3, contrast_sigma_um=150.0, ref_quantile=0.5):
+        self.check_thresholds(seed, grow, contrast_sigma_um)
         step = progress or (lambda frac, msg="": None)
         ref = np.asarray(volumes["ref"], np.float32)
         gc = np.asarray(volumes["gc"], np.float32)
         tissue = ops.tissue_mask(ref, gc, voxel_um, workers=workers)
         step(0.15, "tissue mask (%.1f%% of volume)" % (100.0 * tissue.mean()))
         feat = self.feature(ref, gc, voxel_um, tissue, smooth_um, gain_sigma_um, level_sigma_um, ref_quantile,
-                            workers, step, bg_sigma_um, peak_cap)
+                            workers, step, bg_sigma_um, peak_cap, contrast_sigma_um)
         feat[~ops.erode_from_surface_p(tissue, voxel_um, edge_margin_um, workers)] = -np.inf
         mask = apply_hysteresis_threshold(feat, grow, seed)
         del feat

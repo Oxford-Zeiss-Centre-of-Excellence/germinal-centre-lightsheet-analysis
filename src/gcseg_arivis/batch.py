@@ -69,6 +69,20 @@ def _tiff_voxel(sis):
     return float(ij.get("spacing", 1.0)), xr[1] / xr[0]
 
 
+def _set_checked(op, name, value):
+    """arivis silently ignores writes it cannot apply (e.g. a float into a script parameter it stores as text).
+    Try the native type, then a string; read back and fail loudly if neither took."""
+    for v in (value, repr(float(value)) if isinstance(value, float) else str(value)):
+        op.set_property_value(name, v)
+        try:
+            if abs(float(op.get_property_value(name)) - float(value)) < 1e-6:
+                return
+        except (TypeError, ValueError):
+            if str(op.get_property_value(name)) == str(value):
+                return
+    raise RuntimeError("arivis did not accept %s = %r (reads back %r)" % (name, value, op.get_property_value(name)))
+
+
 def _fix_uncalibrated(doc, pipe, sis, log):
     """If the document reports 1 x 1 x 1 um voxels (uncalibrated .sis), fill the script's voxel overrides from the
     source TIFF calibration, scaled by the Input ROI scaling. The document itself is not modified."""
@@ -86,8 +100,8 @@ def _fix_uncalibrated(doc, pipe, sis, log):
     for op in pipe.get_operations():
         names = op.get_property_names()
         if "Advanced_Voxel_XY_override_um" in names:
-            op.set_property_value("Advanced_Voxel_XY_override_um", xy_um)
-            op.set_property_value("Advanced_Voxel_Z_override_um", z_um)
+            for k, val in (("Advanced_Voxel_XY_override_um", xy_um), ("Advanced_Voxel_Z_override_um", z_um)):
+                _set_checked(op, k, val)
     log("  WARNING: %s is uncalibrated (1 um voxels); using source TIFF calibration via script overrides: "
         "xy %.4f um, z %.4f um at Input ROI scaling %.2f. Fix the calibration in arivis to remove this." % (
             os.path.basename(sis), xy_um, z_um, sc))

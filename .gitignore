@@ -20,3 +20,4 @@ cellpose_*
 .scratch/
 __pycache__/
 *.egg-info/
+runs/
