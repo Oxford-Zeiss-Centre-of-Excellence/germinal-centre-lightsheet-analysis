@@ -14,14 +14,11 @@ import numpy as np
 
 import arivis_core
 import arivis_operation
-from gcseg import runner
+from gcseg import runner, runs
 
 from .ui_spec import split_ui_values
 
 LOG_PATH = os.path.join(tempfile.gettempdir(), "gcseg_arivis.log")
-# QA copies of each run's labels: <repo>/runs/ (gitignored) unless GCSEG_RUN_DIR is set.
-RUN_ROOT = os.environ.get("GCSEG_RUN_DIR") or os.path.abspath(
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "runs"))
 
 
 def log(msg):
@@ -30,25 +27,15 @@ def log(msg):
 
 
 def save_run(method_name, labels, factors, b, voxel_um, channels, mp, fw, n_ch):
-    """Save the analysis-grid labels + run metadata for QA (orthogonal projections, object stats), independent of
-    arivis's own export operations. Returns the run folder. Never raises: QA must not fail a segmentation."""
-    import json
+    """Save the analysis-grid labels + run metadata (gcseg.runs format) for QA, independent of arivis's own export
+    operations. Returns the run folder. Never raises: QA must not fail a segmentation."""
     try:
-        import tifffile
-        root = os.environ.get("GCSEG_RUN_DIR") or RUN_ROOT
-        run = os.path.join(root, "%s_%s" % (time.strftime("%Y%m%d-%H%M%S"), method_name))
-        os.makedirs(run, exist_ok=True)
-        lab = labels.astype(np.uint16 if labels.max() < 65535 else np.uint32)
-        tifffile.imwrite(os.path.join(run, "labels.tif"), lab, compression="zlib",
-                         imagej=lab.dtype == np.uint16, metadata={"axes": "ZYX"} if lab.dtype == np.uint16 else None)
-        meta = {"method": method_name, "n_objects": int(labels.max()), "labels_shape_zyx": list(lab.shape),
-                "voxel_um_zyx": [float(v) for v in voxel_um], "bin_factors_zyx": list(factors),
+        meta = {"method": method_name, "front_end": "arivis", "voxel_um_zyx": [float(v) for v in voxel_um],
+                "bin_factors_zyx": list(factors),
                 "input_voxel_um_zyx": [float(v) / f for v, f in zip(voxel_um, factors)],
                 "input_bounds": {"x": [b.x1, b.x2], "y": [b.y1, b.y2], "z": [b.z1, b.z2], "t": [b.t1, b.t2]},
-                "channels_0based": channels, "method_params": mp, "framework": fw, "channels_in_input": n_ch,
-                "time": time.strftime("%Y-%m-%d %H:%M:%S")}
-        with open(os.path.join(run, "run.json"), "w") as f:
-            json.dump(meta, f, indent=1, default=str)
+                "channels_0based": channels, "method_params": mp, "framework": fw, "channels_in_input": n_ch}
+        run = runs.save_run(labels, meta)
         log("QA copy of labels -> %s" % run)
         return run
     except Exception:                               # noqa: BLE001

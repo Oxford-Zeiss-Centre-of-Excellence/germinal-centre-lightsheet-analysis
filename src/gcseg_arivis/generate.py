@@ -164,7 +164,7 @@ def _set_script_path(xml, new_path, parameters=None):
 
 # Template = a pipeline exported by arivis itself ("include entire folder" OFF): Input ROI (50 %) > Python Segmenter
 # > Store Objects. No Feature Filter (volume limits are script parameters) and no label export: the script saves its
-# own label volume for QA (gcseg_arivis.bridge.save_run), rendered by `pixi run arivis-ortho`.
+# own label volume for QA (gcseg_arivis.bridge.save_run), rendered by `pixi run arivis-ortho` / gcseg.render.
 TEMPLATE_ZPIPELINE = "_template.zpipeline"
 DEFAULT_INPUT_SCALING = 0.5      # arivis delivers data over a ~100 MB/s pipe: 0.5 = 8x less to transfer (see arivis_gotchas.md)
 
@@ -218,6 +218,7 @@ def render_zpipeline(method_name):
                            ("%s/%s.py" % (BUNDLE_OP_DIR, method_name), render_script(method_name))):
             zi = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))     # fixed stamp -> reproducible bytes
             zi.compress_type = zipfile.ZIP_DEFLATED
+            zi.create_system = 0                                             # "made on Windows" on every OS (else Linux != Windows bytes)
             z.writestr(zi, data)
     return buf.getvalue()
 

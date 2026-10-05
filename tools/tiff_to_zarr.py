@@ -1,10 +1,10 @@
 """Convert an ImageJ ZCYX TIFF to a sharded OME-Zarr v3 (OME-NGFF 0.5) with a 2x pyramid.
 
-pixi run -e dev to-zarr --input data/M434F.tif [--z-limit 256]
+pixi run to-zarr --input data/M434F.tif [--z-limit 256]
 Output: data/<name>/<name>.ome.zarr   (axes t,c,z,y,x; level k = 2^k binned in z,y,x)
 
-Dev-phase convenience only (fast crops / orthogonal views / coarse previews). arivis keeps
-reading the .sis; this needs Python >=3.11 so it lives in the `dev` pixi env.
+Input of the headless front end (gcseg_headless; level 1 = the arivis 50 % grid) and fast crops for GC Studio.
+arivis keeps reading the .sis; this needs Python >=3.11 so it lives in the `headless` pixi env.
 """
 import argparse
 import os

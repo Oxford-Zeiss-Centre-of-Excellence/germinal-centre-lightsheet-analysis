@@ -51,7 +51,7 @@ The arivis pixel size is the source of truth (verify it in the GUI). A `.sis` ma
 
 ## 5. Environment
 
-- arivis 4.4 external interpreter = **Python 3.8** (pixi default env). The `dev` env (3.12, Zarr v3) must never be
+- arivis 4.4 external interpreter = **Python 3.8** (pixi default env). The `headless` env (3.12, Zarr v3) must never be
   given to arivis (its `pip` is also not usable by "Install arivis package").
 - The arivis wheel is installed from `C:\Program Files\arivis Pro\Python3\dist\...whl` (pixi pypi dependency).
 
@@ -124,7 +124,8 @@ Analysis panel open left arivis 4.4 in an inconsistent state (`NullReferenceExce
 `arivis.analysis.core.Pipeline.IndexOf`, raised from `AnalysisPropertyViewContext.RaiseContextChanged` on zoom /
 window close). It first shows "Could not show output for Operation ..." dialogs, then the app dies with
 "Exception not handled by application" (seen twice, 2026-10-02). Safe pattern: import and run pipelines in the GUI;
-use `pixi run arivis-batch --ortho-only <file.sis>` to render projections from the exported label TIFFs. The live
+render QA from the run folder each run saves (`pixi run arivis-ortho --raw <data>`). The API-driven batch runner
+(`arivis-batch`) was removed for this reason; for unattended runs use the headless front end on the OME-Zarr. The live
 parameter test (`arivis-regress`, a throw-away pipeline, no run) has not triggered it.
 
 ## 13. Saved pipelines keep old parameter VALUES when the script changes

@@ -46,13 +46,37 @@ class ZarrStack:
         self.voxel_um = (sc[2], sc[3], sc[4])
         self.n_channels = self._a.shape[1]
         self.shape = tuple(self._a.shape[2:])
+        self.level = level
 
     def read_slab(self, ch, z0, z1):
         return self._a[0, ch, z0:z1]
 
 
+def zarr_levels(path):
+    """[(level, voxel_um (z, y, x))] of an OME-Zarr pyramid, finest first."""
+    import zarr
+    ms = zarr.open_group(path, mode="r").attrs["ome"]["multiscales"][0]
+    return [(k, tuple(d["coordinateTransformations"][0]["scale"][2:])) for k, d in enumerate(ms["datasets"])]
+
+
+def is_zarr(path):
+    return path.rstrip("/\\").endswith(".zarr")
+
+
+def open_for_voxel(path, voxel_um):
+    """Open `path` at the coarsest pyramid level that is still at least as fine as `voxel_um` (z, y, x) in XY, so a
+    renderer never reads full resolution for a binned label grid. TIFFs have one level."""
+    if not is_zarr(path):
+        return open_stack(path)
+    best = 0
+    for k, v in zarr_levels(path):
+        if v[1] <= voxel_um[1] * 1.01 and v[2] <= voxel_um[2] * 1.01:
+            best = k
+    return ZarrStack(path, best)
+
+
 def open_stack(path, level=0):
-    if path.rstrip("/\\").endswith(".zarr"):
+    if is_zarr(path):
         return ZarrStack(path, level)
     if os.path.splitext(path)[1].lower() in (".tif", ".tiff"):
         return TiffStack(path)

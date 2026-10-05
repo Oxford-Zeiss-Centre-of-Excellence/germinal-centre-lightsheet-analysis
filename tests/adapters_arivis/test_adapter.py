@@ -3,6 +3,7 @@
 Uses the real `arivis_parameter` module (pure python, from the arivis wheel in the pixi env)
 so UI-parameter legality is checked against the actual class."""
 import importlib
+import importlib.util
 import os
 import inspect
 import sys
@@ -19,6 +20,9 @@ from gcseg_arivis.ui_spec import split_ui_values, ui_params
 VOX = (4.0, 9.6, 9.6)
 Bounds = namedtuple("Bounds", "x1 x2 y1 y2 z1 z2 t1 t2")
 PixelSize = namedtuple("PixelSize", "x y z")
+# The arivis wheel (arivis_parameter, arivis_core) ships with arivis Pro, i.e. Windows only; elsewhere these tests skip.
+needs_wheel = pytest.mark.skipif(importlib.util.find_spec("arivis_parameter") is None,
+                                 reason="arivis wheel not installed (Windows + arivis Pro only)")
 FAST_PARAMS = dict(min_vol_um3=5e4, edge_margin_um=20.0, level_sigma_um=200.0)
 
 
@@ -78,6 +82,7 @@ class FakeBuilder:
 
 @pytest.fixture
 def script(monkeypatch):
+    pytest.importorskip("arivis_parameter", reason="arivis wheel not installed (Windows + arivis Pro only)")
     state = types.SimpleNamespace(builder=FakeBuilder(), input=None, progress=[])
 
     class Ctx:
@@ -185,6 +190,7 @@ def test_zpipeline_bundle_is_portable_and_current():
     assert "import numpy" not in src.split("def _import_runtime")[0]          # module level stays light
 
 
+@needs_wheel
 def test_script_imports_in_stripped_environment():
     """Regression: arivis starts python.exe with no env activation (no Library\bin on PATH). Without
     gcseg_arivis.env this died with Windows fatal exception 0xc06d007f inside scipy.linalg."""
@@ -198,6 +204,7 @@ def test_script_imports_in_stripped_environment():
     assert r.returncode == 0 and "IMPORT_OK" in r.stdout, (r.returncode, r.stdout[-2000:])
 
 
+@needs_wheel
 def test_arivis_parameter_extraction_replay():
     """Replays arivis's own ExtractParam logic (embedded in AnalysisOperationsUI.Python.dll): every parameter must
     print a valid JSON line, or the operation shows no parameters in the GUI."""
@@ -253,6 +260,7 @@ def test_decorator_layout_matches_what_arivis_can_parse():
     assert not any(ln.strip() == ")" for ln in lines), "lone ')' line"
 
 
+@needs_wheel
 def test_wrong_interpreter_gives_actionable_error():
     """arivis ran the script under its built-in Python (no gcseg_arivis): the error must say what to do."""
     import subprocess
@@ -295,11 +303,11 @@ def test_zpipeline_parameters_match_the_format_arivis_exports():
 
 
 def test_bridge_saves_qa_run_and_ortho_renders(script, phantom, tmp_path, monkeypatch):
-    """No arivis export node: the script saves its own labels; arivis-ortho renders projections from them."""
+    """No arivis export node: the script saves its own labels; the shared renderer (gcseg.render) draws projections from them."""
     import json
     import tifffile
-    import gcseg_arivis.bridge as bridge
-    from gcseg_arivis import ortho
+    from gcseg import runs
+    from gcseg.render import ortho
     monkeypatch.setenv("GCSEG_RUN_DIR", str(tmp_path / "runs"))
     mod, state = script
     ch1, ch2, _ = phantom
@@ -307,20 +315,21 @@ def test_bridge_saves_qa_run_and_ortho_renders(script, phantom, tmp_path, monkey
     f1, f2 = up(ch1), up(ch2)
     state.input = FakeInput([f1, f2])
     mod.main(**fast_ui(tmp_path))
-    run = ortho.latest_run(str(tmp_path / "runs"))
+    run = runs.latest_run(str(tmp_path / "runs"))
     meta = json.load(open(os.path.join(run, "run.json")))
     lab = tifffile.imread(os.path.join(run, "labels.tif"))
     assert meta["n_objects"] == lab.max() == 3 and list(lab.shape) == meta["labels_shape_zyx"]
     raw = str(tmp_path / "raw.tif")
     tifffile.imwrite(raw, np.stack([f1, f2], axis=1), imagej=True, metadata={"axes": "ZCYX"})
-    out, _ = ortho.render(run, raw)
-    assert os.path.getsize(out) > 10000
+    assert meta["front_end"] == "arivis"
+    for out in ortho.render(run, raw):
+        assert os.path.getsize(out) > 10000
 
 
 def test_ortho_maps_a_cropped_scaled_run_onto_the_raw_stack():
     """Crop at input offset 10 (input grid 2x coarser than raw), labels binned 2x more: label voxel 0 -> raw 40+2."""
-    from gcseg_arivis import ortho
-    idx = ortho._raw_index(3, 10, 2, 9.6, 4.8, 1000)
+    from gcseg.render.grid import raw_index
+    idx = raw_index(3, 10, 2, 9.6, 4.8, 1000)
     assert list(idx) == [22, 26, 30]
 
 

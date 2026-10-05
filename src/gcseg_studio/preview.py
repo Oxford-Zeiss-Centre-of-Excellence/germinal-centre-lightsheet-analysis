@@ -12,7 +12,7 @@ from gcseg import get_method, ops
 
 
 class LocalSource(object):
-    """TIFF (ImageJ ZCYX), OME-Zarr (dev env) or arivis .sis (decoded directly from disk, read-only)."""
+    """TIFF (ImageJ ZCYX), OME-Zarr (headless env) or arivis .sis (decoded directly from disk, read-only)."""
 
     def __init__(self, path):
         self.path = path

@@ -1,7 +1,7 @@
 [workspace]
 name = "gcseg"
 channels = ["conda-forge"]
-platforms = ["win-64"]
+platforms = ["win-64", "linux-64"]
 
 # Python 3.8 is required: this env doubles as the arivis Pro 4.4 External Python Interpreter.
 [dependencies]
@@ -11,7 +11,6 @@ scipy = "1.10.*"
 scikit-image = "0.21.*"
 tifffile = "*"
 matplotlib-base = "*"
-pywin32 = "*"
 pytest = "*"
 pip = "*"
 pyqt = "5.15.*"
@@ -19,26 +18,32 @@ pyyaml = "*"
 
 [pypi-dependencies]
 gcseg = { path = ".", editable = true }
+
+# arivis itself only exists on Windows; on Linux the same env runs the library + offline tests (arivis tests skip).
+[target.win-64.dependencies]
+pywin32 = "*"
+
+[target.win-64.pypi-dependencies]
 arivis-vision4d = { path = "C:/Program Files/arivis Pro/Python3/dist/arivis_vision4d-4.4.0.25505-py3-none-any.whl" }
 
 [tasks]
 test = 'python -m pytest -m "not arivis" -q tests'
 gcseg = "python -m gcseg"
 preview = "python -m gcseg run --bin 4 --no-fullres --tag preview"
+gc-studio = "python -m gcseg_studio"
+# arivis adapter (Windows + arivis Pro)
 gen-arivis = "python -m gcseg_arivis.generate"
 arivis-python = 'python -c "import sys; print(sys.executable)"'
 arivis-check = "python -m gcseg_arivis.check"
 arivis-regress = "python -m pytest -m arivis -s -q tests/adapters_arivis/test_live_arivis.py"
 arivis-params = "python -m gcseg_arivis.live"
-arivis-batch = "python -m gcseg_arivis.batch"
-arivis-ortho = "python -m gcseg_arivis.ortho"
+arivis-ortho = "python -m gcseg_headless ortho"
 arivis-inspect = "python -m gcseg_arivis.doc"
 arivis-sync = "python -m gcseg_arivis.sync"
-gc-studio = "python -m gcseg_studio"
 
-# ---- dev-only env: Zarr v3 needs Python >=3.11, so it cannot be the arivis (py3.8) interpreter.
-# gcseg itself stays py3.8-compatible; this env only speeds up data access while tuning.
-[feature.dev.dependencies]
+# ---- headless env: OME-Zarr pipeline + 3D rendering, no GUI (Linux or Windows). Zarr v3 needs Python >=3.11, so
+# this env can never be the arivis (py3.8) interpreter; gcseg itself stays py3.8-compatible.
+[feature.headless.dependencies]
 python = "3.12.*"
 numpy = ">=1.26"
 scipy = "*"
@@ -46,22 +51,23 @@ scikit-image = "*"
 tifffile = "*"
 zarr = ">=3.0"
 numcodecs = "*"
-dask = "*"
 matplotlib-base = "*"
+pillow = "*"
+pyyaml = "*"
 pytest = "*"
 pip = "*"
-
 pyvista = "*"
-imageio = "*"
-imageio-ffmpeg = "*"
 
-[feature.dev.pypi-dependencies]
+[feature.headless.pypi-dependencies]
 gcseg = { path = ".", editable = true }
 
-[feature.dev.tasks]
+[feature.headless.tasks]
 to-zarr = "python tools/tiff_to_zarr.py"
-render-video = "python tools/render_video.py"
-gcseg = "python -m gcseg"
+segment = "python -m gcseg_headless segment"
+ortho = "python -m gcseg_headless ortho"
+render = "python -m gcseg_headless render"
+headless = "python -m gcseg_headless all"
+test-headless = 'python -m pytest -m "not arivis" -q tests/lib tests/headless'
 
 # ---- optional NVIDIA GPU acceleration for the arivis env (same Python 3.8 + cupy 12, the last line supporting 3.8).
 # Point arivis at .pixi/envs/gpu/python.exe instead of .pixi/envs/default/python.exe to use it.
@@ -70,6 +76,6 @@ cupy = "12.*"
 cuda-version = "12.*"
 
 [environments]
-dev = { features = ["dev"], no-default-feature = true }
+headless = { features = ["headless"], no-default-feature = true }
 gpu = { features = ["gpu"], solve-group = "arivis" }
 default = { solve-group = "arivis" }
