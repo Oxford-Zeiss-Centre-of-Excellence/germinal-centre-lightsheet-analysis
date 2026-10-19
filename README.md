@@ -23,22 +23,9 @@ library (`gcseg`) with thin front ends that all share one runner, one per-sample
 
 GCs are bright in the GC channel (ch2, green) and absent from the reference channel (ch1, red). Both channels share
 the same autofluorescence, scattering and depth shading, so the reference is used as a subtraction mask
-(method `gc_subtraction`):
-
-1. **Tissue mask**: Otsu threshold on the log of both channels, largest component, holes filled.
-2. **Channel normalisation**: subtract each channel's background, then fit a *local* gain `k = G(gc) / G(ref)` over
-   reference-bright tissue (Gaussian, about 60 µm).
-3. **Excess fraction**: `(gc - k·ref) / local GC level`: about 0 in tissue and follicles, high in GCs.
-4. **Masked local background removal** (`Background sigma`, 100 µm; `Background peak cap`, 0.3): subtracts the excess
-   fraction's own local mean over tissue that is *not* likely GC, in two passes. A broad diffuse ch2 glow (e.g. the
-   central cavity of T1014F) cancels; a compact GC is excluded from the average and keeps its height. 0 turns it off.
-5. **Local contrast** (`Local contrast sigma`, 150 µm): divides by the local robust spread (a local z-score). 0 = off.
-6. **3D hysteresis**: seed 5, grow 2 (z units; about 0.5 / 0.3 with local contrast off), inside the tissue minus a
-   30 µm rim, then minimum/maximum volume, hole filling and labelling. A mismatch between mode and thresholds is refused.
-
-Known limits: a glow with an abrupt edge can leave thin rim objects along that edge; faint GCs in dark follicles may
-need a slightly lower seed. All thresholds are unitless or in µm and the voxel size is taken from the data, so results
-do not depend on the analysis grid. Heavy steps are multi-threaded and match the serial code exactly.
+(method `gc_subtraction`): tissue mask, local gain-matched subtraction, background removal and local z-score, 3D
+hysteresis, then core regrowth and a shape check that keep objects blob-like. The step-by-step method, its
+parameters and known limits are in [docs/methods/gc_subtraction.md](docs/methods/gc_subtraction.md).
 
 ## Quick start: headless (OME-Zarr)
 
@@ -50,9 +37,12 @@ pixi run to-zarr --input data/M434F.tif               # once per sample: sharded
 pixi run headless data/M434F/M434F.ome.zarr data/T1014F/T1014F.ome.zarr   # segment + ortho + GIFs, per sample
 ```
 
-Each sample gives one run folder, `runs/<time>_gc_subtraction_<sample>/`, which holds `labels.tif`, `run.json`,
-`ortho_green.png`, `ortho_labels.png`, `volume.gif` and `surfaces.gif`. The steps are also separate tasks: `segment`,
-`ortho`, `render`. With no run folder given, `ortho` and `render` use the newest one.
+Each sample gives one run folder named by its data id, `runs/<sample>/` (a re-run replaces it), which holds
+`labels.tif`, `run.json`, **`results.txt`** (number of GCs, GC volumes, spleen volume, GC volume / spleen volume),
+`objects.csv` (volume, position and shape flag per GC), `montage/` (10 x 10 tiles, one GC each), `fiji_image.tif` +
+`fiji_labels.tif` (subsampled, calibrated, for Fiji), `ortho_green.png`, `ortho_labels.png`, `volume.gif` and
+`surfaces.gif`; `runs/summary.csv` has one row per sample. The steps are also separate tasks: `segment`, `ortho`,
+`objects`, `results`, `montage`, `fiji`, `render`. With no run folder given, they use the newest one.
 
 ## Quick start: arivis Pro
 
@@ -122,6 +112,7 @@ New methods: [docs/adding_a_method.md](docs/adding_a_method.md).
 
 | Doc | What it covers |
 |---|---|
+| [docs/methods/gc_subtraction.md](docs/methods/gc_subtraction.md) | Method `gc_subtraction`: steps, parameters, why, known limits |
 | [docs/headless.md](docs/headless.md) | Headless pipeline, outputs, rendering, Linux notes |
 | [docs/arivis_pixi_setup.md](docs/arivis_pixi_setup.md) | arivis: interpreter setup, importing the bundle, scaling, troubleshooting |
 | [docs/arivis_gotchas.md](docs/arivis_gotchas.md) | arivis parameter-parser rules, DLL crash, pipe throughput, API facts |

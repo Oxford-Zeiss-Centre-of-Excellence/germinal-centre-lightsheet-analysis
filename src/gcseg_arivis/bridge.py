@@ -26,7 +26,7 @@ def log(msg):
         f.write("[%s] %s\n" % (time.strftime("%H:%M:%S"), msg))
 
 
-def save_run(method_name, labels, factors, b, voxel_um, channels, mp, fw, n_ch):
+def save_run(method_name, labels, factors, b, voxel_um, channels, mp, fw, n_ch, sample=None):
     """Save the analysis-grid labels + run metadata (gcseg.runs format) for QA, independent of arivis's own export
     operations. Returns the run folder. Never raises: QA must not fail a segmentation."""
     try:
@@ -35,6 +35,8 @@ def save_run(method_name, labels, factors, b, voxel_um, channels, mp, fw, n_ch):
                 "input_voxel_um_zyx": [float(v) / f for v, f in zip(voxel_um, factors)],
                 "input_bounds": {"x": [b.x1, b.x2], "y": [b.y1, b.y2], "z": [b.z1, b.z2], "t": [b.t1, b.t2]},
                 "channels_0based": channels, "method_params": mp, "framework": fw, "channels_in_input": n_ch}
+        if sample:
+            meta["sample"] = sample                 # -> runs/<sample>/ (replaced on re-run)
         run = runs.save_run(labels, meta)
         log("QA copy of labels -> %s" % run)
         return run
@@ -167,8 +169,9 @@ def _run(method_name, ui_values):
                 log("WARNING could not auto-save %s: %s" % (cfg.path, e))
         fwv = runner.validate_framework(fw)
         vox_used = (fwv["voxel_z_um"] or voxel[0], fwv["voxel_xy_um"] or voxel[1], fwv["voxel_xy_um"] or voxel[2])
+        sample = os.path.basename(cfg.path).split(".gcseg.yaml")[0] if cfg is not None else None
         save_run(method_name, labels, factors, b, tuple(v * f for v, f in zip(vox_used, factors)), channels, mp, fw,
-                 inp.get_channel_count())
+                 inp.get_channel_count(), sample)
         written = 0
         with sb.at_timepoint(t):
             for z0, z1, lab in runner.iter_fullres_labels(labels, factors, full_shape, slab_z):

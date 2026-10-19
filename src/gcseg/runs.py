@@ -1,6 +1,7 @@
 """Run folders: the one output format every front end writes and every QA renderer reads.
 
-    runs/<YYYYmmdd-HHMMSS>_<method>[_<sample>]/
+    runs/<sample>/      one folder per sample (data id); a re-run replaces it. Runs whose sample is unknown
+                        (arivis without a config) fall back to runs/<YYYYmmdd-HHMMSS>_<method>/.
         labels.tif     analysis-grid labels (z, y, x), uint16 (uint32 above 65534 objects), zlib
         run.json       method, n_objects, voxel_um_zyx, bin_factors_zyx, input_voxel_um_zyx, input_bounds,
                        channels_0based, method_params, framework, time, front_end [, source, source_level, sample]
@@ -26,11 +27,18 @@ def run_root(root=None):
 
 
 def save_run(labels, meta, root=None, name=None):
-    """Write labels.tif + run.json into a new run folder; returns its path. meta must hold at least method."""
+    """Write labels.tif + run.json into the run folder `name` (default: meta["sample"], else a timestamped
+    <time>_<method>); returns its path. An existing run folder of that name is replaced as a whole (no stale
+    renderings); a non-run directory of that name is refused. meta must hold at least method."""
+    import shutil
     import tifffile
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    run = os.path.join(run_root(root), name or "%s_%s" % (stamp, meta["method"]))
-    os.makedirs(run, exist_ok=True)
+    run = os.path.join(run_root(root), name or meta.get("sample") or "%s_%s" % (stamp, meta["method"]))
+    if os.path.isdir(run):
+        if not os.path.isfile(os.path.join(run, "run.json")):
+            raise FileExistsError("%s exists and is not a run folder (no run.json); not replacing it" % run)
+        shutil.rmtree(run)
+    os.makedirs(run)
     lab = labels.astype(np.uint16 if labels.max() < 65535 else np.uint32)
     tifffile.imwrite(os.path.join(run, "labels.tif"), lab, compression="zlib",
                      imagej=lab.dtype == np.uint16, metadata={"axes": "ZYX"} if lab.dtype == np.uint16 else None)
@@ -51,10 +59,10 @@ def grid_meta(shape_zyx, voxel_um, factors, origin_zyx=(0, 0, 0)):
 
 def latest_run(root=None):
     root = run_root(root)
-    runs = sorted(d for d in glob.glob(os.path.join(root, "*")) if os.path.isfile(os.path.join(d, "run.json")))
+    runs = [d for d in glob.glob(os.path.join(root, "*")) if os.path.isfile(os.path.join(d, "run.json"))]
     if not runs:
         raise SystemExit("no runs found in %s" % root)
-    return runs[-1]
+    return max(runs, key=lambda d: os.path.getmtime(os.path.join(d, "run.json")))   # newest written
 
 
 def load_run(run_dir):

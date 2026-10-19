@@ -35,15 +35,32 @@ run in `runs/` and to that run's own `source`. arivis runs do not know their doc
 ## Run folder
 
 ```
-runs/<YYYYmmdd-HHMMSS>_<method>_<sample>/
+runs/summary.csv      one row per sample (from each run's results.json)
+runs/<sample>/        one folder per data id; a re-run replaces it
   labels.tif          labels on the analysis grid (uint16, zlib)
   run.json            method, n_objects, geometry (voxel, bin factors, input bounds), params, source, source_level
   ortho_green.png     XY / XZ / YZ maximum projections of the GC channel (green only)
   ortho_labels.png    the same with each object as a 35 % transparent fill + solid 2 px boundary, own colour (no green hues)
+  results.txt         the readouts: number of GCs, GC volumes (total, median, IQR, range), spleen (tissue) volume,
+                      GC volume / spleen volume, GCs per mm3 of spleen (+ results.json, machine-readable)
+  objects.csv         one row per object: id, volume (um3), equivalent diameter, centroid + bounding box (um),
+                      compactness, elongation, flag (ok / non-compact / elongated; same limits as the method)
+  montage/            montage_NNN.png: 10 x 10 tiles, one object per 400 um tile (largest first), GC-channel MIP over
+                      that object's z-range +/- 20 um, its outline (cyan ok, orange flagged), caption id / volume / flag
+  fiji_image.tif      subsampled ImageJ hyperstack (Z C Y X: GC, reference; composite; calibrated in um; <= ~1 GB)
+  fiji_labels.tif     the labels on the same subsampled grid (block-centre samples; ids kept) - for viewing; report
+                      volumes from labels.tif / objects.csv
   volume.gif          rotating volume rendering of the GC channel
   surfaces.gif        each connected component as its own coloured surface, inside the (dimmer) volume rendering
   surfaces-only.gif   (--modes surfaces-only) the surfaces alone
 ```
+
+Single steps on an existing run folder: `pixi run objects [run]`, `pixi run results [run]`, `pixi run montage [run]`,
+`pixi run fiji [run] [--max-mb 1000]` (arivis runs: `pixi run arivis-objects / arivis-results / arivis-montage /
+arivis-fiji --raw data/<sample>.tif`). The spleen volume in `results.txt` is the method's tissue mask recomputed on
+the run's grid (identical to the method's for headless runs).
+In Fiji, open `fiji_image.tif` (File > Open, or as a virtual stack with little memory) and `fiji_labels.tif`; the
+voxel size is set, so measurements are in um.
 
 `run.json` geometry lets the renderers map the labels onto any copy of the raw data. For an OME-Zarr they read the
 pyramid level that matches the label grid, never full resolution.

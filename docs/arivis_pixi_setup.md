@@ -37,7 +37,8 @@ Never give arivis the `headless` env (Python 3.12).
 2. Check the Input ROI **Scaling**. It ships at 50 %, which sends 8x less data over the slow script pipe.
 3. Run. The script loads the YAML (from `Config_file`, or by the data's shape fingerprint when that is empty) and
    appends a `run` entry to it. Tick `Open_GC_Studio` to tune on a crop of the arivis data before the run (Cancel
-   aborts). Each run also saves a run folder to `runs/<time>_gc_subtraction/` (`gcseg.runs` format).
+   aborts). Each run also saves a run folder to `runs/<sample>/` when a sample config is loaded, else
+   `runs/<time>_gc_subtraction/` (`gcseg.runs` format).
 4. QA: `pixi run arivis-ortho --raw data/<sample>.tif` (or the sample's `.ome.zarr`) renders `ortho_green.png` and
    `ortho_labels.png` into the newest run folder. For the rotating GIFs, use `pixi run render runs/<run> --raw ...`
    (headless env, see `docs/headless.md`).

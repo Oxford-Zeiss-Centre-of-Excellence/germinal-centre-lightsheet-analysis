@@ -60,3 +60,65 @@ def test_prefetching_upsample_keeps_order():
     got = list(runner.iter_fullres_labels(lab, (2, 2, 2), full_shape, 4, workers=4, prefetch=3))
     assert [g[0] for g in got] == list(range(0, 22, 4))
     assert np.array_equal(np.concatenate([g[2] for g in got]), serial)
+
+
+def _field(seed=0, shape=(41, 46, 52)):
+    rs = np.random.RandomState(seed)
+    return ndi.gaussian_filter(rs.randn(*shape).astype(np.float32), 1.5) * 6.0
+
+
+def _hyst_ref(f, low, high, min_vox):
+    from skimage.filters import apply_hysteresis_threshold
+    return ops.label_min_size(ops.fill_holes(apply_hysteresis_threshold(f, low, high)), min_vox)
+
+
+@pytest.mark.parametrize("workers", [1, 4])
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_hysteresis_objects_equals_reference(seed, workers):
+    f = _field(seed)
+    ref, nr = _hyst_ref(f, 0.8, 2.0, 5)
+    lab, n = ops.hysteresis_objects(f, 0.8, 2.0, 5, workers)
+    assert n == nr and np.array_equal(lab, ref)
+
+
+def test_hysteresis_objects_nested_shell_and_diagonal_holes():
+    f = np.zeros((30, 30, 30), np.float32)
+    zz, yy, xx = np.indices(f.shape)
+    r = np.sqrt((zz - 15) ** 2 + (yy - 15) ** 2 + (xx - 15) ** 2)
+    f[(r > 9) & (r < 12)] = 5.0                          # hollow shell ...
+    f[r < 3] = 5.0                                       # ... with a separate object inside its cavity
+    f[2:5, 2:5, 20:23] = 5.0                             # two blocks touching only along an edge (diagonal)
+    f[5:8, 5:8, 20:23] = 5.0
+    f[3, 3, 21] = f[6, 6, 21] = 5.0
+    ref, nr = _hyst_ref(f, 1.0, 4.0, 1)
+    lab, n = ops.hysteresis_objects(f, 1.0, 4.0, 1, 3)
+    assert n == nr and np.array_equal(lab, ref)
+
+
+@pytest.mark.parametrize("workers", [1, 4])
+def test_core_labels_equals_full_volume_hysteresis(workers):
+    f = _field(5)
+    loose, _ = _hyst_ref(f, 0.8, 2.0, 5)
+    ref, _ = _hyst_ref(f, 1.4, 2.0, 5)
+    assert np.array_equal(ops.core_labels(f, loose, 1.4, 2.0, 5, workers), ref)
+
+
+def test_local_mean_coarse_upsampled_equals_local_mean(vol):
+    w = vol > 0.4
+    field, sup = ops.local_mean(vol, w, VOX, 40.0)
+    fc, dc, f = ops.local_mean_coarse(lambda a, b: (vol[a:b], w[a:b]), vol.shape, VOX, 40.0, workers=3)
+    assert np.array_equal(ops.upsample_labels(fc, f, vol.shape), field)
+    assert np.array_equal(ops.upsample_labels(dc, f, vol.shape), sup)
+
+
+@pytest.mark.parametrize("workers", [1, 4])
+def test_object_loops_independent_of_worker_count(workers):
+    f = _field(7)
+    loose, _ = _hyst_ref(f, 0.8, 2.0, 5)
+    core = ops.core_labels(f, loose, 1.4, 2.0, 5, 1)
+    a, na = ops.regrow_cores(core, loose, VOX, 20.0, 1)
+    b, nb = ops.regrow_cores(core, loose, VOX, 20.0, workers)
+    assert na == nb and np.array_equal(a, b)
+    c, nc = ops.reshape_noncompact(a, VOX, 4.0, 10.0, 4.0, 1e3, workers=1)
+    d, nd = ops.reshape_noncompact(a, VOX, 4.0, 10.0, 4.0, 1e3, workers=workers)
+    assert nc == nd and np.array_equal(c, d)

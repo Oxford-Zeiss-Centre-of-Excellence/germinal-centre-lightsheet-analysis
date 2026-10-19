@@ -54,7 +54,7 @@ def segment(data, level=None, bin_factor=None, root=None, log=print):
             log("  %s  (%.0fs)" % (msg, time.time() - t0))
 
     labels, factors = runner.segment_binned(method, src.shape, src.voxel_um, src.read_slab, channels, cfg.params, fw,
-                                            progress=progress, log=steps)
+                                            progress=progress, log=steps, parallel_reads=True)   # files: thread-safe
     n = int(labels.max())
     fwv = runner.validate_framework(fw)
     used = (fwv["voxel_z_um"], fwv["voxel_xy_um"], fwv["voxel_xy_um"])
@@ -62,7 +62,7 @@ def segment(data, level=None, bin_factor=None, root=None, log=print):
             "source_level": level, "channels_0based": channels, "method_params": cfg.params, "framework": fwv,
             "config": cfg.path, "seconds": round(time.time() - t0, 1)}
     meta.update(runs.grid_meta(src.shape, used, factors))
-    run = runs.save_run(labels, meta, root, name="%s_%s_%s" % (time.strftime("%Y%m%d-%H%M%S"), method, name))
+    run = runs.save_run(labels, meta, root, name=name)                 # runs/<sample>/, replaced on re-run
     if os.path.exists(cfg.path):
         cfg.save(event="run", source="headless", n_objects=n, input_shape=list(src.shape), run=os.path.basename(run))
     log("%s: %d objects in %.0fs -> %s" % (name, n, time.time() - t0, run))

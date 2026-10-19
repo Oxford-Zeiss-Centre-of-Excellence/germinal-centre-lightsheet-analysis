@@ -39,3 +39,8 @@ Rules of thumb
 - Methods that need whole-volume context at full resolution (no binning) can set `bin_xy=bin_z=1`
   via `--frame`/the `adv_bin_*` sliders; if one needs tiling with overlap, extend `runner` rather
   than reading files inside the method.
+
+## Document it
+
+Each method has its own page, `docs/methods/<name>.md` (steps, parameters, why, known limits), linked from the
+README documentation table. See [docs/methods/gc_subtraction.md](methods/gc_subtraction.md).

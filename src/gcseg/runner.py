@@ -26,11 +26,13 @@ def _slab(factors, slab_z):
 
 
 def segment_binned(method_name, full_shape, voxel_full_um, read_slab, channels, params=None,
-                   framework=None, progress=None, log=None):
+                   framework=None, progress=None, log=None, parallel_reads=False):
     """Read + bin the needed channels, run the method on the binned grid.
 
     channels: {role: channel index (0-based)}. progress(percent 0-100) covers the first 70 %;
     the caller owns 70-100 % (writing). log(str) is an optional diagnostics sink. Returns (labels_binned, factors).
+    parallel_reads: read_slab may be called from several threads at once (OME-Zarr / TIFF files; NOT the arivis
+    IPC connection). Binned slabs are written straight into the preallocated volumes either way.
     """
     method = get_method(method_name)
     mp = method.validate(params)
@@ -46,31 +48,56 @@ def segment_binned(method_name, full_shape, voxel_full_um, read_slab, channels, 
     slab = _slab(factors, fw["slab_z"])
     voxel = tuple(v * f for v, f in zip(voxel_full_um, factors))
     workers = ops.n_workers(fw["workers"])
-    parts = {r: [] for r in channels}
-    # Reads stay on THIS thread (one IPC connection is not thread-safe); binning of already-read slabs
-    # overlaps the next read on a pool. At most `cap` raw slabs are in flight (memory bound).
-    cap = max(2, min(workers, 4))
-    pending = []
-    with ThreadPoolExecutor(workers) as ex:
-        def drain(limit):
-            while len(pending) > limit:
-                role, fut = pending.pop(0)
-                parts[role].append(fut.result())
+    nzb = -(-nz // factors[0])
+    yxb = tuple(-(-n // f) for n, f in zip(full_shape[1:], factors[1:]))
+    vols = {r: np.empty((nzb,) + yxb, np.float32) for r in channels}
+    jobs = [(z0, min(z0 + slab, nz), role, ch) for z0 in range(0, nz, slab) for role, ch in channels.items()]
+    done = [0]
 
-        for z0 in range(0, nz, slab):
-            z1 = min(z0 + slab, nz)
-            for role, ch in channels.items():
-                t0 = time.time()
-                raw = read_slab(ch, z0, z1)
-                if log:
-                    log("read ch%d z%d-%d  %.1fs  (%.0f MB)" % (ch, z0, z1 - 1, time.time() - t0, raw.nbytes / 1e6))
-                pending.append((role, ex.submit(ops.bin_block, raw, factors)))
-                drain(cap * len(channels))
-            if progress:
-                progress(25.0 * z1 / nz)               # reading + binning: 0-25 %
-        drain(0)
-    vols = {r: np.concatenate(p, axis=0) for r, p in parts.items()}
-    del parts
+    def put(z0, role, raw):                        # bin + write in place; factor 1 = plain float32 copy (same values)
+        b = raw if factors == (1, 1, 1) else ops.bin_block(raw, factors)
+        vols[role][z0 // factors[0]: z0 // factors[0] + b.shape[0]] = b
+
+    def read(z0, z1, ch):
+        t0 = time.time()
+        raw = read_slab(ch, z0, z1)
+        if log:
+            log("read ch%d z%d-%d  %.1fs  (%.0f MB)" % (ch, z0, z1 - 1, time.time() - t0, raw.nbytes / 1e6))
+        return raw
+
+    def tick():
+        done[0] += 1
+        if progress and done[0] % len(channels) == 0:
+            progress(25.0 * min(nz, (done[0] // len(channels)) * slab) / nz)   # reading + binning: 0-25 %
+
+    # At most `cap` raw slabs are in flight (memory bound).
+    cap = max(2, min(workers, 4))
+    with ThreadPoolExecutor(workers) as ex:
+        if parallel_reads:
+            def job(j):
+                z0, z1, role, ch = j
+                put(z0, role, read(z0, z1, ch))
+            pending = []
+            for j in jobs:
+                pending.append(ex.submit(job, j))
+                while len(pending) >= 2 * cap:
+                    pending.pop(0).result()
+                    tick()
+            for f in pending:
+                f.result()
+                tick()
+        else:
+            # Reads stay on THIS thread (one IPC connection is not thread-safe); binning of already-read slabs
+            # overlaps the next read on a pool.
+            pending = []
+            for z0, z1, role, ch in jobs:
+                pending.append(ex.submit(put, z0, role, read(z0, z1, ch)))
+                while len(pending) > cap * len(channels):
+                    pending.pop(0).result()
+                    tick()
+            for f in pending:
+                f.result()
+                tick()
     def method_progress(frac, msg=""):             # method compute: 25-70 %
         if progress:
             progress(25.0 + 45.0 * min(max(float(frac), 0.0), 1.0))

@@ -3,7 +3,11 @@
     python -m gcseg_headless segment data/M434F/M434F.ome.zarr [--level 1] [--bin N]
     python -m gcseg_headless ortho  [RUN] [--raw DATA]               # ortho_green.png, ortho_labels.png
     python -m gcseg_headless render [RUN] [--raw DATA] [--modes volume,surfaces] [--frames 72] [--size 600x900]
-    python -m gcseg_headless all DATA [DATA ...]                     # segment + ortho + render per sample
+    python -m gcseg_headless objects [RUN]                            # objects.csv (volume, position, shape flag)
+    python -m gcseg_headless fiji   [RUN] [--raw DATA] [--max-mb 1000] # subsampled fiji_image.tif + fiji_labels.tif
+    python -m gcseg_headless montage [RUN] [--raw DATA]               # montage/montage_NNN.png, 10x10 GC tiles
+    python -m gcseg_headless results [RUN] [--raw DATA]               # results.txt/.json + runs/summary.csv
+    python -m gcseg_headless all DATA [DATA ...]  # segment + ortho + objects + results + montage + fiji + render
 
 RUN defaults to the newest folder in runs/; DATA defaults to the run's own source (headless runs). arivis runs do
 not know their document path: pass --raw (TIFF or OME-Zarr of the same sample). Outputs go into the run folder.
@@ -43,6 +47,29 @@ def cmd_ortho(a):
     ortho.render(run, raw, title=title, log=log)
 
 
+def cmd_objects(a):
+    from gcseg.render import objects
+    objects.render(a.run or runs.latest_run(), log=log)
+
+
+def cmd_fiji(a):
+    from gcseg.render import fiji
+    run, raw, _title = _run_and_raw(a)
+    fiji.render(run, raw, max_mb=a.max_mb, log=log)
+
+
+def cmd_results(a):
+    from gcseg.render import results
+    run, raw, _title = _run_and_raw(a)
+    results.render(run, raw, log=log)
+
+
+def cmd_montage(a):
+    from gcseg.render import montage
+    run, raw, _title = _run_and_raw(a)
+    montage.render(run, raw, box_um=a.box_um, log=log)
+
+
 def _render_kw(a):
     w, h = (int(v) for v in a.size.lower().split("x"))
     return dict(modes=[m.strip() for m in a.modes.split(",") if m.strip()], n_frames=a.frames, size=(w, h), fps=a.fps)
@@ -55,11 +82,15 @@ def cmd_render(a):
 
 
 def cmd_all(a):
-    from gcseg.render import ortho, volume
+    from gcseg.render import fiji, montage, objects, ortho, results, volume
     from .segment import segment, sample_name
     for d in a.data:
         run = segment(d, a.level, a.bin, log=log)
         ortho.render(run, d, title=sample_name(d), log=log)
+        objects.render(run, log=log)
+        results.render(run, d, log=log)
+        montage.render(run, d, box_um=a.box_um, log=log)
+        fiji.render(run, d, max_mb=a.max_mb, log=log)
         volume.render(run, d, title=sample_name(d), log=log, **_render_kw(a))
 
 
@@ -88,13 +119,29 @@ def main(argv=None):
     p = sub.add_parser("ortho", help="orthogonal MIPs of the GC channel (+ object outlines)")
     run_args(p)
     p.set_defaults(fn=cmd_ortho)
+    p = sub.add_parser("objects", help="objects.csv: volume, position and shape flag per object")
+    p.add_argument("run", nargs="?", help="run folder (default: newest in runs/)")
+    p.set_defaults(fn=cmd_objects)
+    p = sub.add_parser("fiji", help="subsampled 3D TIFFs (image + labels) for Fiji")
+    run_args(p)
+    p.add_argument("--max-mb", type=float, default=1000.0, help="size budget of fiji_image.tif (default 1000 MB)")
+    p.set_defaults(fn=cmd_fiji)
+    p = sub.add_parser("results", help="results.txt: GC count, volumes, spleen volume and ratios (+ summary.csv)")
+    run_args(p)
+    p.set_defaults(fn=cmd_results)
+    p = sub.add_parser("montage", help="montage/montage_NNN.png: 10 x 10 tiles, one GC per tile")
+    run_args(p)
+    p.add_argument("--box-um", type=float, default=400.0, help="tile box size in um (default 400)")
+    p.set_defaults(fn=cmd_montage)
     p = sub.add_parser("render", help="rotating volume / surface GIFs")
     run_args(p)
     gif_args(p)
     p.set_defaults(fn=cmd_render)
-    p = sub.add_parser("all", help="segment + ortho + render per sample")
+    p = sub.add_parser("all", help="segment + ortho + objects + results + montage + fiji + render per sample")
     seg_args(p)
     gif_args(p)
+    p.add_argument("--max-mb", type=float, default=1000.0, help="size budget of fiji_image.tif (default 1000 MB)")
+    p.add_argument("--box-um", type=float, default=400.0, help="montage tile box size in um (default 400)")
     p.set_defaults(fn=cmd_all)
     a = ap.parse_args(argv)
     a.fn(a)

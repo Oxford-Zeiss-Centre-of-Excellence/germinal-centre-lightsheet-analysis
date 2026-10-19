@@ -44,10 +44,15 @@ def background_level(vol, tissue):
 def tissue_mask(ch_a, ch_b, voxel_um, edge_margin_um=0.0, workers=None):
     """Otsu (log intensity) of the summed channels, largest component, filled, optionally eroded."""
     s = gaussian_filter_p(ch_a + ch_b, sigma_px(10.0, voxel_um), workers)
-    logs = np.log1p(np.maximum(s, 0))
-    sample = logs[:: max(1, logs.shape[0] // 64)]
-    mask = logs > threshold_otsu(sample)
-    del s, logs
+    sample = np.log1p(np.maximum(s[:: max(1, s.shape[0] // 64)], 0))
+    thr = threshold_otsu(sample)
+    mask = np.empty(s.shape, bool)
+
+    def above(a, b):                                # == log1p(max(s, 0)) > thr, chunked, no full-size log copy
+        mask[a:b] = np.log1p(np.maximum(s[a:b], 0)) > thr
+
+    pmap_chunks(above, s.shape[0], workers)
+    del s, sample
     lab, n = ndi.label(mask)
     if n == 0:
         return mask
@@ -205,9 +210,201 @@ def label_min_size(mask, min_vox, max_vox=0):
     if max_vox and max_vox > 0:
         keep &= sizes <= int(max_vox)
     keep[0] = False
-    new = np.zeros(n + 1, np.int64)
+    new = np.zeros(n + 1, np.int32)                 # int32: half the memory of int64 on a full volume
     new[keep] = np.arange(1, int(keep.sum()) + 1)
     return new[lab], int(keep.sum())
+
+
+def _pad_slice(sl, pad, shape):
+    return tuple(slice(max(0, s.start - p), min(n, s.stop + p)) for s, p, n in zip(sl, pad, shape))
+
+
+def regrow_cores(core, loose, voxel_um, max_um, workers=None):
+    """Grow each `core` label into the `loose` mask/labels by at most `max_um` (nearest core wins, only the part
+    connected to the core is kept). Cuts long low-contrast tails that hysteresis attaches to a compact object, while
+    a sharp object edge (reached within a few voxels) is restored. Per loose object, threaded. Returns (labels, N)."""
+    pad = [int(max_um / v) + 2 for v in voxel_um]
+
+    def one(item):
+        i, sl = item
+        sl = _pad_slice(sl, pad, core.shape)
+        m = loose[sl] == i
+        c = np.where(m, core[sl], 0)
+        if not c.any():
+            return sl, []
+        d, idx = ndi.distance_transform_edt(c == 0, sampling=voxel_um, return_indices=True)
+        grown = np.where(m & (d <= max_um), c[tuple(idx)], 0)
+        del d, idx
+        parts = []
+        for k in np.unique(c[c > 0]):
+            g = grown == k
+            cc, _ = ndi.label(g)
+            keep = np.unique(cc[(c == k) & g])
+            parts.append(np.isin(cc, keep[keep > 0]))
+        return sl, parts
+
+    out = np.zeros(core.shape, np.uint32)
+    n = 0
+    items = [(i, s) for i, s in enumerate(ndi.find_objects(loose), 1) if s is not None]
+    for sl, parts in pmap_items(one, items, workers):
+        for pk in parts:
+            n += 1
+            out[sl][pk] = n
+    return out, n
+
+
+def pmap_items(fn, items, workers=None):
+    """[fn(x) for x in items] on a thread pool, results in order (scipy.ndimage releases the GIL)."""
+    items = list(items)
+    w = n_workers(workers)
+    if w == 1 or len(items) < 2:
+        return [fn(x) for x in items]
+    with ThreadPoolExecutor(w) as ex:
+        return list(ex.map(fn, items))
+
+
+def _paint_sorted(shape, found, dtype=np.int32):
+    """found: [(global flat index of the first voxel, slice, mask)] -> labels numbered in raster order of the first
+    voxel (as ndi.label numbers components)."""
+    found.sort(key=lambda t: t[0])
+    out = np.zeros(shape, dtype)
+    for n, (_g, sl, pk) in enumerate(found, 1):
+        out[sl][pk] = n
+    return out, len(found)
+
+
+def _first_voxel(pk, sl, shape):
+    first = np.unravel_index(int(np.argmax(pk)), pk.shape)
+    return int(np.ravel_multi_index(tuple(int(f) + s.start for f, s in zip(first, sl)), shape))
+
+
+def hysteresis_objects(feat, low, high, min_vox, workers=None):
+    """== label_min_size(fill_holes(apply_hysteresis_threshold(feat, low, high)), min_vox), ids included, without
+    the full-volume lookups: one 6-connected label of feat > low, kept components painted per bounding box, one
+    26-connected label to group them, then hole filling + labelling + size filter per group crop (a hole is enclosed
+    by a single 26-connected group; a group inside another group's cavity is swallowed by that cavity).
+    Returns (labels int32, n)."""
+    n = feat.shape[0]
+    lowm = np.empty(feat.shape, bool)
+
+    def thr(a, b):
+        lowm[a:b] = feat[a:b] > low
+
+    pmap_chunks(thr, n, workers)
+    lab6, n6 = ndi.label(lowm)
+    del lowm
+    if n6 == 0:
+        return np.zeros(feat.shape, np.int32), 0
+    hit = gather_p(lambda a, b: lab6[a:b][feat[a:b] > high], n, workers)
+    kept = np.unique(hit)
+    kept = kept[kept > 0]
+    del hit
+    hyst = np.zeros(feat.shape, bool)
+    objs = ndi.find_objects(lab6)
+    for k in kept:
+        sl = objs[k - 1]
+        hyst[sl] |= lab6[sl] == k
+    del lab6, objs
+    lab26, _n26 = ndi.label(hyst, structure=np.ones((3, 3, 3), bool))
+    del hyst
+    mv = max(1, int(min_vox))
+
+    def group(item):
+        j, sl0 = item
+        sl = _pad_slice(sl0, (1, 1, 1), feat.shape)
+        m = lab26[sl] == j
+        filled = fill_holes(m)
+        inner = np.unique(lab26[sl][filled & ~m])
+        cl, nc = ndi.label(filled)
+        sizes = np.bincount(cl.ravel())
+        pieces = [(_first_voxel(cl == k, sl, feat.shape), sl, cl == k) for k in range(1, nc + 1) if sizes[k] >= mv]
+        return pieces, [int(x) for x in inner if x > 0]
+
+    items = [(j, s) for j, s in enumerate(ndi.find_objects(lab26), 1) if s is not None]
+    res = pmap_items(group, items, workers)
+    swallowed = set(x for _p, inner in res for x in inner)
+    found = [pc for (j, _s), (pieces, _i) in zip(items, res) if j not in swallowed for pc in pieces]
+    del lab26
+    return _paint_sorted(feat.shape, found)
+
+
+def core_labels(feat, loose, low, high, min_vox, workers=None):
+    """== label_min_size(fill_holes(apply_hysteresis_threshold(feat, low, high)), min_vox), ids included, for
+    `low` >= the grow threshold that made `loose` (labels after fill + min size). Every core component, and every hole
+    it encloses, lies inside one loose object, so the work runs per loose-object crop (threaded) instead of the full
+    volume. Ids follow the global raster order of each component's first voxel, as ndi.label numbers them."""
+    from skimage.filters import apply_hysteresis_threshold
+    mv = max(1, int(min_vox))
+
+    def one(item):
+        i, sl = item
+        sl = _pad_slice(sl, (1, 1, 1), loose.shape)
+        c = apply_hysteresis_threshold(np.where(loose[sl] == i, feat[sl], -np.inf), low, high)
+        if not c.any():
+            return []
+        cl, nc = ndi.label(fill_holes(c))
+        sizes = np.bincount(cl.ravel())
+        return [(_first_voxel(cl == k, sl, loose.shape), sl, cl == k) for k in range(1, nc + 1) if sizes[k] >= mv]
+
+    items = [(i, s) for i, s in enumerate(ndi.find_objects(loose), 1) if s is not None]
+    found = [pc for pieces in pmap_items(one, items, workers) for pc in pieces]
+    return _paint_sorted(loose.shape, found)[0]
+
+
+def shape_stats(mask, voxel_um):
+    """(volume um3, volume / inscribed ball, PCA major/minor axis ratio) of one binary object."""
+    vol = float(mask.sum()) * float(np.prod(voxel_um))
+    r = float(ndi.distance_transform_edt(np.pad(mask, 1), sampling=voxel_um).max())
+    pts = np.argwhere(mask) * np.asarray(voxel_um, float)
+    if len(pts) > 3:
+        ev = np.sqrt(np.maximum(np.linalg.eigvalsh(np.cov(pts.T)), 1e-6))
+        elong = float(ev[-1] / ev[0])
+    else:
+        elong = 1.0
+    return vol, vol / (4.0 / 3.0 * np.pi * max(r, 1e-6) ** 3), elong
+
+
+def reshape_noncompact(lab, voxel_um, compact_max, open_um, elong_max, min_vol_um3, h_um=10.0, workers=None):
+    """Compact objects (volume / inscribed ball < compact_max and PCA elongation < elong_max) are kept unchanged.
+    Others (sheets, ribbons, streaks, merged clusters) are opened with a ball of radius open_um, split at necks
+    (h-maxima of the distance map as watershed seeds) and each piece kept if it is >= min_vol_um3 and not elongated.
+    Per object, threaded. Returns (labels 1..N, N)."""
+    from skimage.morphology import h_maxima
+    from skimage.segmentation import watershed
+    vv = float(np.prod(voxel_um))
+    pad = [int(2 * open_um / v) + 2 for v in voxel_um]
+
+    def one(item):
+        i, sl = item
+        sl = _pad_slice(sl, pad, lab.shape)
+        m = lab[sl] == i
+        _vol, ratio, elong = shape_stats(m, voxel_um)
+        if ratio < compact_max and elong < elong_max:
+            return sl, [m]
+        d = ndi.distance_transform_edt(m, sampling=voxel_um)
+        core = d > open_um
+        if not core.any():
+            return sl, []                                   # thinner than 2 * open_um everywhere: sheet / streak
+        opened = (ndi.distance_transform_edt(~core, sampling=voxel_um) <= open_um) & m
+        ds = ndi.gaussian_filter(d, (1.0, 0.5, 0.5))
+        seeds, ns = ndi.label(h_maxima(np.where(opened, ds, 0).astype(np.float32), h_um) & core)
+        ws = watershed(-ds, seeds, mask=opened)
+        parts = []
+        for k in range(1, ns + 1):
+            pk = ws == k
+            if pk.sum() * vv < min_vol_um3 or shape_stats(pk, voxel_um)[2] >= elong_max:
+                continue
+            parts.append(pk)
+        return sl, parts
+
+    out = np.zeros(lab.shape, np.uint32)
+    n = 0
+    items = [(i, s) for i, s in enumerate(ndi.find_objects(lab), 1) if s is not None]
+    for sl, parts in pmap_items(one, items, workers):
+        for pk in parts:
+            n += 1
+            out[sl][pk] = n
+    return out, n
 
 
 def bin_block_p(arr, factors, workers=None):
@@ -222,12 +419,35 @@ def bin_block_p(arr, factors, workers=None):
 def local_mean(vol, weight, voxel_um, sigma_um, workers=None):
     """Weighted Gaussian local mean  G(vol*w) / G(w), computed on a coarse grid (sigma/4 voxels) and
     upsampled back (the field is smooth by construction). Returns (field_fullgrid, support_fullgrid)."""
+    field, den, f = local_mean_coarse(lambda a, b: (vol[a:b], weight[a:b]), vol.shape, voxel_um, sigma_um, workers)
+    return upsample_labels(field, f, vol.shape), upsample_labels(den, f, vol.shape)
+
+
+def coarse_factors(sigma_um, voxel_um):
     coarse = max(1, int(round(sigma_um / 4.0 / max(voxel_um))))
-    f = tuple(max(1, int(round(coarse * max(voxel_um) / v))) for v in voxel_um)
-    w = weight.astype(np.float32)
-    vc = bin_block_p(vol * w, f, workers)
-    wc = bin_block_p(w, f, workers)
+    return tuple(max(1, int(round(coarse * max(voxel_um) / v))) for v in voxel_um)
+
+
+def local_mean_coarse(chunk, shape, voxel_um, sigma_um, workers=None):
+    """Coarse-grid part of `local_mean`, without full-size temporaries. `chunk(a, b)` returns (vol, weight) for the
+    planes [a, b) (any dtypes; the product is formed per chunk in float32 exactly as `local_mean` did on the whole
+    volume). Returns (field_coarse, support_coarse, factors); upsample a z-range with `upsample_labels(.., a, b)`."""
+    f = coarse_factors(sigma_um, voxel_um)
+    bz = f[0]
+
+    def work(a, b):
+        v, w = chunk(a * bz, min(b * bz, shape[0]))
+        w = w.astype(np.float32)
+        return bin_block(v * w, f), bin_block(w, f)
+
+    parts = pmap_chunks(work, -(-shape[0] // bz), workers)
+    vc = np.concatenate([p[0] for p in parts], axis=0)
+    wc = np.concatenate([p[1] for p in parts], axis=0)
     sig = sigma_px(sigma_um, tuple(a * b for a, b in zip(voxel_um, f)))
     num, den = ndi.gaussian_filter(vc, sig), ndi.gaussian_filter(wc, sig)
-    field = num / np.maximum(den, 1e-6)
-    return upsample_labels(field, f, vol.shape), upsample_labels(den, f, vol.shape)
+    return num / np.maximum(den, 1e-6), den, f
+
+
+def gather_p(fn, n, workers=None):
+    """Concatenate fn(a, b) (1-D arrays) over z-chunks of range(n), in order (e.g. values under a mask)."""
+    return np.concatenate(pmap_chunks(fn, n, workers))

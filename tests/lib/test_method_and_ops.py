@@ -49,7 +49,7 @@ def test_recovers_phantom_gcs(phantom):
 
 
 def test_recovers_phantom_gcs_excess_fraction_mode(phantom):
-    lab = _run(phantom, contrast_sigma_um=0.0, seed=0.5, grow=0.3)
+    lab = _run(phantom, contrast_sigma_um=0.0, seed=0.5, grow=0.3, grow_core=0.4)
     assert lab.max() == 3 and _dice(lab > 0, phantom[2]) > 0.8
 
 
@@ -96,7 +96,7 @@ def test_broad_gc_channel_haze_is_not_segmented(phantom):
     ch2 *= 1.0 - 0.10 * ramp                                                 # ... green stays (diffuse ch2 background)
     m = get_method("gc_subtraction")
     p = m.validate(FAST)
-    no_bg = m.run({"ref": ch1, "gc": ch2}, VOX, **dict(p, bg_sigma_um=0.0))
+    no_bg = m.run({"ref": ch1, "gc": ch2}, VOX, **dict(p, bg_sigma_um=0.0, grow_core=0.0, compact_max=0.0))
     assert (no_bg > 0).sum() > 1.5 * truth.sum(), "test haze no longer reproduces the core-cavity false positive"
     lab = m.run({"ref": ch1, "gc": ch2}, VOX, **p)
     assert lab.max() == 3, "haze segmented as extra object(s)"
@@ -115,3 +115,35 @@ def test_stale_excess_fraction_thresholds_are_refused_in_zscore_mode(phantom):
         _run(phantom, seed=0.5, grow=0.3)                     # contrast_sigma_um default 150
     with pytest.raises(ValueError, match="excess-fraction"):
         _run(phantom, contrast_sigma_um=0.0, seed=5.0, grow=2.0)
+
+
+def _ball(shape, centre, r_um, vox=VOX):
+    zz, yy, xx = np.ogrid[:shape[0], :shape[1], :shape[2]]
+    return (((zz - centre[0]) * vox[0]) ** 2 + ((yy - centre[1]) * vox[1]) ** 2 + ((xx - centre[2]) * vox[2]) ** 2) <= r_um ** 2
+
+
+def test_regrow_cores_cuts_long_tail_but_restores_edge():
+    shape = (60, 60, 80)
+    gc = _ball(shape, (30, 30, 20), 80.0)
+    tail = np.zeros(shape, bool)
+    tail[26:34, 27:33, 20:78] = True                            # ~550 um ribbon attached to the GC
+    loose = (gc | tail).astype(np.int32)
+    core = _ball(shape, (30, 30, 20), 60.0).astype(np.int32)    # strict threshold: inner part of the GC only
+    lab, n = ops.regrow_cores(core, loose, VOX, 30.0)
+    assert n == 1
+    assert (lab[gc] > 0).mean() > 0.97                          # GC edge (20 um from the core) restored
+    assert (lab[:, :, 50:] > 0).sum() == 0                      # far part of the tail cut
+
+
+def test_reshape_noncompact_keeps_ball_removes_sheet():
+    shape = (60, 60, 80)
+    lab = np.zeros(shape, np.int32)
+    lab[_ball(shape, (30, 30, 20), 80.0)] = 1
+    lab[20:24, 5:55, 50:78] = 2                                 # 16 um thick sheet
+    out, n = ops.reshape_noncompact(lab, VOX, 6.0, 25.0, 4.0, 1e4)
+    assert n == 1 and (out[lab == 1] > 0).all() and (out[lab == 2] == 0).all()
+
+
+def test_core_threshold_outside_seed_grow_is_refused(phantom):
+    with pytest.raises(ValueError, match="Core grow"):
+        _run(phantom, grow_core=6.0)                          # above Seed 5
