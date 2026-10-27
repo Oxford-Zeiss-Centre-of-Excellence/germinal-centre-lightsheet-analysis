@@ -24,7 +24,8 @@ Do not "tidy" the generated script template without running `pixi run test` AND 
 - `pixi run arivis-regress` / `pixi run arivis-params <script.py>` - need arivis RUNNING with a document open; use a
   throw-away pipeline and leave the document unchanged.
 - `pixi run headless data/<s>/<s>.ome.zarr ...` - segment + ortho + results.txt + objects.csv + montage/ + Fiji TIFFs +
-  GIFs into `runs/<s>/` (one folder per data id, replaced on re-run; `runs/summary.csv` across samples);
+  GIFs into `runs/<s>/` (one folder per data id, replaced on re-run; `runs/summary.csv` across samples) and the
+  collaborator zip `runs/delivery/<s>.zip` (`pixi run deliver [runs...]`);
   single steps: `segment`, `ortho [run]`, `render [run]`; `to-zarr --input data/X.tif` first. See `docs/headless.md`.
 - `pixi run arivis-ortho --raw data/<sample>.tif [runs/<run>]` - QA projections of an arivis run (bridge.save_run).
   Run pipelines in the arivis GUI; API-driven import/run can crash arivis (gotchas 12), hence no arivis batch runner.

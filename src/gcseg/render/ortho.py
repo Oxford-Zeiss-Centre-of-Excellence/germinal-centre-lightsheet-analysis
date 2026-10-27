@@ -8,8 +8,9 @@
 
 Z is resampled to the XY pixel size, so all panels share one physical scale (scale bar in XY). Each panel has arrows
 showing which data axis increases to the right and downwards (X red, Y green, Z blue, as in the GIFs). Two images per run:
-ortho_green.png (green channel only) and ortho_labels.png (the same with each object as a transparent fill in its own
-colour and a solid boundary line).
+ortho_green.png (green channel only) and ortho_labels.png (the same with one outline encircling each object: the edge of
+that object's own projection, so objects overlapping in depth are each fully outlined; cyan = ok, orange = flagged by
+objects.csv - the same style as montage/).
 """
 import os
 
@@ -57,42 +58,66 @@ def projections(vol, labels):
     return ((vol.max(0), labels.max(0)), (vol.max(1), labels.max(1)), (vol.max(2), labels.max(2)))
 
 
-def compose(vol, labels, voxel_um, outlines=True, lut=None, alpha=0.35, line_px=2):
-    """RGB uint8 orthogonal-view image: green MIPs, optionally with each object as a transparent fill (alpha) in its
-    own colour plus a solid boundary line_px wide (drawn inside the object, so neighbours never overwrite it)."""
-    from skimage.segmentation import find_boundaries
-    (xy, xyl), (xz, xzl), (yz, yzl) = projections(vol, labels)
-    nz_r = max(1, int(round(vol.shape[0] * voxel_um[0] / voxel_um[1])))       # z rows at the XY pixel size
-    xz, xzl = _resize_rows(xz, nz_r, 1), _resize_rows(xzl, nz_r, 0)
-    yz, yzl = _resize_rows(yz, nz_r, 1).T, _resize_rows(yzl, nz_r, 0).T      # (y, z)
-    if lut is None:
-        lut = label_colors(int(labels.max()))
+OK_RGB = np.array([0.0, 0.9, 1.0], np.float32)          # same colours as montage/ (cyan ok, orange flagged)
+FLAG_RGB = np.array([1.0, 0.59, 0.0], np.float32)
 
-    def panel(img, lab):
-        g = tissue_contrast(img)
+
+def _silhouette_edges(labels, axis, rows=None, flagged=()):
+    """(ok_edges, flag_edges) bool images of the projection along `axis`: for every object, the inner edge of its
+    own projected silhouette. rows: resample the first image axis (z) to this many rows (nearest)."""
+    from scipy import ndimage as ndi
+    from skimage.segmentation import find_boundaries
+    shape = [n for k, n in enumerate(labels.shape) if k != axis]
+    s0 = 1.0 if rows is None else rows / float(shape[0])
+    out_shape = (shape[0] if rows is None else rows, shape[1])
+    ok, fl = np.zeros(out_shape, bool), np.zeros(out_shape, bool)
+    for i, sl in enumerate(ndi.find_objects(labels), 1):
+        if sl is None:
+            continue
+        m = (labels[sl] == i).any(axis=axis)
+        r0, c0 = [x.start for k, x in enumerate(sl) if k != axis]
+        if rows is not None and axis != 0:              # z is the first remaining axis: resample rows
+            z0, z1 = sl[0].start, sl[0].stop
+            ra, rb = int(np.floor(z0 * s0)), max(int(np.floor(z0 * s0)) + 1, int(np.ceil(z1 * s0)))
+            src = np.minimum(((np.arange(ra, rb) + 0.5) / s0).astype(int) - z0, m.shape[0] - 1)
+            m, r0 = m[np.clip(src, 0, m.shape[0] - 1)], ra
+        e = find_boundaries(np.pad(m, 1), mode="inner")[1:-1, 1:-1]
+        tgt = fl if i in flagged else ok
+        tgt[r0:r0 + e.shape[0], c0:c0 + e.shape[1]] |= e[:out_shape[0] - r0, :out_shape[1] - c0]
+    return ok, fl
+
+
+def compose(vol, labels, voxel_um, outlines=True, flagged=()):
+    """RGB uint8 orthogonal-view image: green MIPs, optionally with one outline encircling each object (the edge of
+    its own projected silhouette; cyan, or orange for ids in `flagged`)."""
+    xy, xz, yz = vol.max(0), vol.max(1), vol.max(2)
+    nz_r = max(1, int(round(vol.shape[0] * voxel_um[0] / voxel_um[1])))       # z rows at the XY pixel size
+    xz, yz = _resize_rows(xz, nz_r, 1), _resize_rows(yz, nz_r, 1).T          # (z, x), (y, z)
+    flagged = set(int(i) for i in flagged)
+
+    def panel(img, edges):
         rgb = np.zeros(img.shape + (3,), np.float32)
-        rgb[..., 1] = g
-        if outlines:
-            obj = lab > 0
-            rgb[obj] = (1 - alpha) * rgb[obj] + alpha * lut[lab[obj]]
-            edge, rest = np.zeros(lab.shape, bool), lab
-            for _ in range(line_px):
-                ring = find_boundaries(rest, mode="inner") & (rest > 0)
-                edge |= ring
-                rest = np.where(ring, 0, rest)
-            rgb[edge] = lut[lab[edge]]
+        rgb[..., 1] = tissue_contrast(img)
+        if edges is not None:
+            ok, fl = edges
+            rgb[ok] = OK_RGB
+            rgb[fl] = FLAG_RGB
         return rgb
 
+    e_xy = _silhouette_edges(labels, 0, flagged=flagged) if outlines else None
+    e_xz = _silhouette_edges(labels, 1, nz_r, flagged) if outlines else None
+    e_yz = tuple(e.T for e in _silhouette_edges(labels, 2, nz_r, flagged)) if outlines else None
     ny, nx = xy.shape
     out = np.full((ny + GAP + nz_r, nx + GAP + nz_r, 3), 0.12, np.float32)
-    out[:ny, :nx] = panel(xy, xyl)
-    out[:ny, nx + GAP:] = panel(yz, yzl)
-    out[ny + GAP:, :nx] = panel(xz, xzl)
+    out[:ny, :nx] = panel(xy, e_xy)
+    out[:ny, nx + GAP:] = panel(yz, e_yz)
+    out[ny + GAP:, :nx] = panel(xz, e_xz)
     return (out * 255).astype(np.uint8), (ny, nx, nz_r)
 
 
-def save(rgb, dims, voxel_um, path, title):
-    """Write rgb at native pixel size with a title strip, panel names, per-panel axis directions and a 1 mm bar."""
+def save(rgb, dims, voxel_um, path, title, legend=None):
+    """Write rgb at native pixel size with a title strip, panel names, per-panel axis directions and a 1 mm bar.
+    legend: [(text, rgb 0..1)] drawn as outline samples in the empty lower-right quadrant."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -124,9 +149,30 @@ def save(rgb, dims, voxel_um, path, title):
         x0, y0 = nx - bar_px - 20, ny - 24
         ax.plot([x0, x0 + bar_px], [y0, y0], color="white", lw=3)
         ax.text(x0 + bar_px / 2, y0 - 6, "1 mm", color="white", fontsize=fs - 2, ha="center", va="bottom")
+    if legend:
+        from matplotlib.lines import Line2D
+        handles = [Line2D([0], [0], color=tuple(float(c) for c in col), lw=2.5, label=text) for text, col in legend]
+        leg = ax.legend(handles=handles, loc="upper left", bbox_to_anchor=(nx + GAP + 12, ny + GAP + 12),
+                        bbox_transform=ax.transData, frameon=True, fontsize=fs - 2, title="Legend",
+                        title_fontsize=fs - 1, labelcolor="white", facecolor="black", edgecolor="#808080",
+                        handlelength=2.2, borderpad=0.8, labelspacing=0.7)
+        leg.get_title().set_color("white")
     fig.savefig(path, dpi=dpi, facecolor="black")
     plt.close(fig)
     return path
+
+
+def _flagged_ids(run_dir, labels, vox, meta):
+    """ids flagged as non-blob shapes: from objects.csv if present, else computed like objects.csv."""
+    import csv
+    p = os.path.join(run_dir, "objects.csv")
+    if os.path.exists(p):
+        with open(p) as f:
+            return [int(r["id"]) for r in csv.DictReader(f) if r["flag"] != "ok"]
+    from .objects import object_rows
+    mp = meta.get("method_params") or {}
+    return [int(r[0]) for r in object_rows(labels, vox, float(mp.get("compact_max") or 6.0),
+                                            float(mp.get("elong_max", 4.0))) if r[-1] != "ok"]
 
 
 def render(run_dir, raw_path, out_dir=None, title="", log=None):
@@ -140,10 +186,18 @@ def render(run_dir, raw_path, out_dir=None, title="", log=None):
     os.makedirs(out_dir, exist_ok=True)
     head = "%s%s: %d objects | grid %s | voxel %.2f x %.2f x %.2f um (z,y,x)" % (
         title + " - " if title else "", meta["method"], meta["n_objects"], "x".join(map(str, labels.shape)), *vox)
+    flagged = _flagged_ids(run_dir, labels, vox, meta)
     paths = []
-    for outlines, name, what in ((False, "ortho_green.png", "GC channel"), (True, "ortho_labels.png", "GC channel + objects")):
-        rgb, dims = compose(vol, labels, vox, outlines)
-        paths.append(save(rgb, dims, vox, os.path.join(out_dir, name), "%s | %s" % (head, what)))
+    n_flag = len(set(flagged))
+    legend = [("GC outline (n = %d)" % (meta["n_objects"] - n_flag), OK_RGB),
+              ("flagged: non-blob shape (n = %d)" % n_flag, FLAG_RGB),
+              ("green: GC channel, max projection", np.array([0.0, 0.8, 0.0])),
+              ("ids / flags: objects.csv", np.array([0.12, 0.12, 0.12]))]
+    for outlines, name, what in ((False, "ortho_green.png", "GC channel"),
+                                 (True, "ortho_labels.png", "GC channel + one outline per GC")):
+        rgb, dims = compose(vol, labels, vox, outlines, flagged)
+        paths.append(save(rgb, dims, vox, os.path.join(out_dir, name), "%s | %s" % (head, what),
+                          legend if outlines else None))
         if log:
             log("wrote " + paths[-1])
     return paths

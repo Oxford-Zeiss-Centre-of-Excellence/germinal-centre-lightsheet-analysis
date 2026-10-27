@@ -7,7 +7,8 @@
     python -m gcseg_headless fiji   [RUN] [--raw DATA] [--max-mb 1000] # subsampled fiji_image.tif + fiji_labels.tif
     python -m gcseg_headless montage [RUN] [--raw DATA]               # montage/montage_NNN.png, 10x10 GC tiles
     python -m gcseg_headless results [RUN] [--raw DATA]               # results.txt/.json + runs/summary.csv
-    python -m gcseg_headless all DATA [DATA ...]  # segment + ortho + objects + results + montage + fiji + render
+    python -m gcseg_headless deliver [RUN ...] [--raw DATA]           # runs/delivery/<sample>.zip (all of the above)
+    python -m gcseg_headless all DATA [DATA ...]   # segment + objects + ortho + results + montage + fiji + render + zip
 
 RUN defaults to the newest folder in runs/; DATA defaults to the run's own source (headless runs). arivis runs do
 not know their document path: pass --raw (TIFF or OME-Zarr of the same sample). Outputs go into the run folder.
@@ -64,6 +65,12 @@ def cmd_results(a):
     results.render(run, raw, log=log)
 
 
+def cmd_deliver(a):
+    from gcseg.deliver import deliver
+    for run in (a.runs or [runs.latest_run()]):
+        deliver(run, a.raw, log=log)
+
+
 def cmd_montage(a):
     from gcseg.render import montage
     run, raw, _title = _run_and_raw(a)
@@ -86,12 +93,14 @@ def cmd_all(a):
     from .segment import segment, sample_name
     for d in a.data:
         run = segment(d, a.level, a.bin, log=log)
+        objects.render(run, log=log)                    # first: ortho + montage colour flagged objects from it
         ortho.render(run, d, title=sample_name(d), log=log)
-        objects.render(run, log=log)
         results.render(run, d, log=log)
         montage.render(run, d, box_um=a.box_um, log=log)
         fiji.render(run, d, max_mb=a.max_mb, log=log)
         volume.render(run, d, title=sample_name(d), log=log, **_render_kw(a))
+        from gcseg.deliver import deliver
+        deliver(run, d, log=log)
 
 
 def main(argv=None):
@@ -129,6 +138,10 @@ def main(argv=None):
     p = sub.add_parser("results", help="results.txt: GC count, volumes, spleen volume and ratios (+ summary.csv)")
     run_args(p)
     p.set_defaults(fn=cmd_results)
+    p = sub.add_parser("deliver", help="runs/delivery/<sample>.zip: results, objects, ortho, GIFs, montage, Fiji TIFFs")
+    p.add_argument("runs", nargs="*", help="run folders (default: newest in runs/)")
+    p.add_argument("--raw", help="raw data, if something must be rendered first (default: the run's source)")
+    p.set_defaults(fn=cmd_deliver)
     p = sub.add_parser("montage", help="montage/montage_NNN.png: 10 x 10 tiles, one GC per tile")
     run_args(p)
     p.add_argument("--box-um", type=float, default=400.0, help="tile box size in um (default 400)")
@@ -137,7 +150,7 @@ def main(argv=None):
     run_args(p)
     gif_args(p)
     p.set_defaults(fn=cmd_render)
-    p = sub.add_parser("all", help="segment + ortho + objects + results + montage + fiji + render per sample")
+    p = sub.add_parser("all", help="segment + objects + ortho + results + montage + fiji + render + delivery zip per sample")
     seg_args(p)
     gif_args(p)
     p.add_argument("--max-mb", type=float, default=1000.0, help="size budget of fiji_image.tif (default 1000 MB)")

@@ -106,3 +106,22 @@ def test_results_txt_and_summary(phantom, tmp_path):
     assert "Number of GCs" in open(p_txt).read()
     rows = list(csv.DictReader(open(p_sum)))
     assert len(rows) == 1 and rows[0]["sample"] == "S" and rows[0]["n_gc"] == "3"
+
+
+def test_delivery_zip_has_everything(phantom, tmp_path):
+    import zipfile
+    from gcseg.deliver import deliver
+    run, raw = _phantom_run(phantom, tmp_path)
+    meta_path = os.path.join(run, "run.json")
+    import json
+    meta = json.load(open(meta_path))
+    meta["source"] = raw
+    json.dump(meta, open(meta_path, "w"))
+    for g in ("volume.gif", "surfaces.gif"):                       # GIFs need pyvista: stand-ins keep this test fast
+        open(os.path.join(run, g), "wb").write(b"GIF89a")
+    z = zipfile.ZipFile(deliver(run))
+    names = set(z.namelist())
+    for f in ("README.txt", "results.txt", "results.json", "objects.csv", "ortho_green.png", "ortho_labels.png",
+              "volume.gif", "surfaces.gif", "fiji_image.tif", "fiji_labels.tif", "montage/montage_001.png"):
+        assert "S/" + f in names, f
+    assert "all_samples_summary.csv" in names and z.testzip() is None

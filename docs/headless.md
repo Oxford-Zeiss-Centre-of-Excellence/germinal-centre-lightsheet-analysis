@@ -36,11 +36,14 @@ run in `runs/` and to that run's own `source`. arivis runs do not know their doc
 
 ```
 runs/summary.csv      one row per sample (from each run's results.json)
+runs/delivery/<sample>.zip   for collaborators: README.txt, results.txt/.json, objects.csv, ortho PNGs, GIFs,
+                      montage/, fiji_image.tif + fiji_labels.tif, all_samples_summary.csv (`pixi run deliver [runs...]`)
 runs/<sample>/        one folder per data id; a re-run replaces it
   labels.tif          labels on the analysis grid (uint16, zlib)
   run.json            method, n_objects, geometry (voxel, bin factors, input bounds), params, source, source_level
   ortho_green.png     XY / XZ / YZ maximum projections of the GC channel (green only)
-  ortho_labels.png    the same with each object as a 35 % transparent fill + solid 2 px boundary, own colour (no green hues)
+  ortho_labels.png    the same with one outline per object (edge of its own projection, so objects overlapping in depth
+                      are each fully encircled; cyan ok, orange flagged - the same style as montage/)
   results.txt         the readouts: number of GCs, GC volumes (total, median, IQR, range), spleen (tissue) volume,
                       GC volume / spleen volume, GCs per mm3 of spleen (+ results.json, machine-readable)
   objects.csv         one row per object: id, volume (um3), equivalent diameter, centroid + bounding box (um),

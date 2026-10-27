@@ -41,8 +41,9 @@ Each sample gives one run folder named by its data id, `runs/<sample>/` (a re-ru
 `labels.tif`, `run.json`, **`results.txt`** (number of GCs, GC volumes, spleen volume, GC volume / spleen volume),
 `objects.csv` (volume, position and shape flag per GC), `montage/` (10 x 10 tiles, one GC each), `fiji_image.tif` +
 `fiji_labels.tif` (subsampled, calibrated, for Fiji), `ortho_green.png`, `ortho_labels.png`, `volume.gif` and
-`surfaces.gif`; `runs/summary.csv` has one row per sample. The steps are also separate tasks: `segment`, `ortho`,
-`objects`, `results`, `montage`, `fiji`, `render`. With no run folder given, they use the newest one.
+`surfaces.gif`; `runs/summary.csv` has one row per sample, and `runs/delivery/<sample>.zip` packs all of it (plus a README) for
+collaborators. The steps are also separate tasks: `segment`, `ortho`,
+`objects`, `results`, `montage`, `fiji`, `render`, `deliver`. With no run folder given, they use the newest one.
 
 ## Quick start: arivis Pro
 
