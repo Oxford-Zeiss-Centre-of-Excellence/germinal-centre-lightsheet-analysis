@@ -86,6 +86,11 @@ def test_batch_converts_segments_and_writes_group_summary(slices, tmp_path):
     with open(str(tmp_path / "runs" / "summary.csv")) as f:
         rows = list(csv.DictReader(f))
     assert rows[0]["group"] == "TATO" and list(rows[0])[:2] == ["sample", "group"]
+    page = open(str(tmp_path / "runs" / "qc.html"), encoding="utf-8").read()   # batch ends with the QC page
+    assert 'href="#A"' in page and "TATO" in page and "A/ortho_labels.png" in page and "not segmented yet: B" in page
+    from gcseg.render import qc
+    qc.render(str(tmp_path / "runs"), reference=[str(tmp_path / "runs" / "summary.csv")])   # self-reference: no flags
+    assert 'class="hi"><' not in open(str(tmp_path / "runs" / "qc.html"), encoding="utf-8").read().split("<h2")[0]
     # resume: the zarr is not converted again
     logs[:] = []
     run_batch(man, only=["A"], until="convert", log=logs.append)

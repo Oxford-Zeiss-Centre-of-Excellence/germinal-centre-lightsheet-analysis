@@ -46,6 +46,11 @@ Each sample gives one run folder named by its data id, `runs/<sample>/` (a re-ru
 collaborators. The steps are also separate tasks: `segment`, `ortho`,
 `objects`, `results`, `montage`, `fiji`, `render`, `deliver`. With no run folder given, they use the newest one.
 
+**Routine batches** (a collaborator's whole dataset): one manifest per project in `projects/`, run on kirpc602 with
+`pixi run -e headless batch projects/<project>.yaml` (resumable; per-sample status; `--publish` copies the zips to the
+collaborator's share). From the workstation: `tools/kirpc batch|status|log|qc <project>`; `tools/kirpc qc <project>`
+opens `qc.html`, one QC page over all samples against a reference batch. See [docs/runbook.md](docs/runbook.md).
+
 ## Per-sample parameters
 
 Each sample has a YAML sibling next to its data: `data/M434F/M434F.ome.zarr`, `data/M434F/M434F.sis` and

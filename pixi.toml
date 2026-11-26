@@ -44,6 +44,7 @@ pyvista = "*"
 [feature.headless.tasks]
 to-zarr = "python -m gcseg_headless to-zarr"
 batch = "python -m gcseg_headless batch"
+qc = "python -m gcseg_headless qc"
 segment = "python -m gcseg_headless segment"
 ortho = "python -m gcseg_headless ortho"
 objects = "python -m gcseg_headless objects"

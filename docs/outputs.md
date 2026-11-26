@@ -36,6 +36,15 @@ How the numbers are made:
 - **Flags** come from shape only (compactness >= 6 or elongation >= 4, the method's limits). Flagged GCs are counted
   in all totals; `flagged_volume_pct` says how much of the GC volume they carry.
 
+## Project level: `<runs_root>/`
+
+| File | Content |
+|---|---|
+| `summary.csv` | one row per sample (`results.json`), with `group` / `project` columns for batch runs |
+| `batch_status.csv` | per-sample batch outcome: ok / qa / converted / skipped / failed + error, seconds, time |
+| `qc.html` | QC page over all samples (`pixi run -e headless qc`, also written at the end of every batch) |
+| `delivery/<sample>.zip` | the delivery zips |
+
 ## Delivery zip: `runs/delivery/<sample>.zip`
 
 `pixi run deliver [runs...]` writes one zip per sample:

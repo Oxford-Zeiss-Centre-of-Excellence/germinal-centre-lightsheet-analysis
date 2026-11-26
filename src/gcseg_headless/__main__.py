@@ -10,6 +10,7 @@
     python -m gcseg_headless deliver [RUN ...] [--raw DATA]           # runs/delivery/<sample>.zip (all of the above)
     python -m gcseg_headless all DATA [DATA ...]   # segment + objects + ortho + results + montage + fiji + render + zip
     python -m gcseg_headless to-zarr --input X.tif|<slice folder> [--output X.ome.zarr]
+    python -m gcseg_headless qc RUNS_ROOT [--reference OTHER/summary.csv]    # qc.html for a whole project
     python -m gcseg_headless batch projects/<project>.yaml [--only ID ...] [--until convert|segment|qa] [--publish]
 
 RUN defaults to the newest folder in runs/; DATA defaults to the run's own source (headless runs). arivis runs do
@@ -105,6 +106,17 @@ def cmd_all(a):
         deliver(run, d, log=log)
 
 
+def cmd_qc(a):
+    from gcseg.render import qc
+    root, ref = a.root, a.reference
+    if root.endswith((".yaml", ".yml")):                      # a project manifest: its runs_root + qc_reference
+        from .batch import _abs, load_manifest
+        m = load_manifest(root)
+        root = m["runs_root"]
+        ref = ref or [_abs(p) for p in (m.get("qc_reference") or []) if os.path.exists(_abs(p))]
+    qc.render(root, reference=ref, log=log)
+
+
 def cmd_batch(a):
     from .batch import run_batch
     opts = dict(level=a.level, bin=a.bin, box_um=a.box_um, max_mb=a.max_mb, render_kw=_render_kw(a))
@@ -170,6 +182,10 @@ def main(argv=None):
     p.add_argument("--max-mb", type=float, default=1000.0, help="size budget of fiji_image.tif (default 1000 MB)")
     p.add_argument("--box-um", type=float, default=400.0, help="montage tile box size in um (default 400)")
     p.set_defaults(fn=cmd_all)
+    p = sub.add_parser("qc", help="qc.html: one QC page for all run folders under a runs root (project)")
+    p.add_argument("root", help="runs root (e.g. /mnt/Data/kko/gcseg/runs/MT26_flu) or a project manifest .yaml")
+    p.add_argument("--reference", nargs="*", help="summary.csv of earlier batches: highlight values outside their range")
+    p.set_defaults(fn=cmd_qc)
     sub.add_parser("to-zarr", help="convert an ImageJ .tif or a per-(C,Z) OME-TIFF slice folder to OME-Zarr")
     p = sub.add_parser("batch", help="routine batch from a project manifest (convert, segment, QA, deliver; resumable)")
     p.add_argument("manifest", help="projects/<project>.yaml")

@@ -11,6 +11,7 @@ Manifest (YAML; relative paths are relative to the repo root):
     data_root: /mnt/Data/.../MT26_flu  # <id>/<id>.ome.zarr + <id>.gcseg.yaml are written here
     runs_root: runs/MT26_flu           # run folders, summary.csv, delivery/
     deliver_to: /path/on/RFS           # --publish copies delivery/*.zip + summary.csv here
+    qc_reference: [/.../runs/TT26/summary.csv]   # optional: qc.html highlights values outside these batches' range
     channels: {gc: 2, ref: 1}          # 1-based, written into new sample YAMLs
     params: {seed: 4.0}                # method parameters for new sample YAMLs
     samples:
@@ -181,6 +182,10 @@ def run_batch(manifest, only=None, until="deliver", force=False, do_publish=Fals
         _status(m, rows)
     if os.path.isdir(m["runs_root"]):
         write_summary(m["runs_root"])
+        if until != "convert":
+            from gcseg.render import qc
+            refs = [_abs(p) for p in (m.get("qc_reference") or []) if os.path.exists(_abs(p))]
+            qc.render(m["runs_root"], reference=refs, log=log)
     bad = [r["id"] for r in rows if r["status"] == "failed"]
     log("== %s done: %d ok, %d failed %s | status %s"
         % (m["project"], len(rows) - len(bad), len(bad), bad or "", os.path.join(m["runs_root"], "batch_status.csv")))

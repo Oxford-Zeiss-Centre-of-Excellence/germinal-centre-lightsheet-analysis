@@ -66,6 +66,19 @@ follicles, the reference channel should be dark there.
 
 ## 3. Run
 
+From the workstation, `tools/kirpc` wraps the ssh steps (host, repo and paths overridable with `KIRPC_HOST`,
+`KIRPC_REPO`, `KIRPC_BASE`):
+
+| Shortcut | Does |
+|---|---|
+| `tools/kirpc sync` | copy the repo (code only) to kirpc602 and install the `headless` env |
+| `tools/kirpc batch <PROJECT> [batch options]` | start the batch in the background; log in `/mnt/Data/kko/gcseg/logs/` |
+| `tools/kirpc status <PROJECT>` | per-sample status table, running jobs, last log lines |
+| `tools/kirpc log <PROJECT>` | follow the newest log |
+| `tools/kirpc qc <PROJECT>` | QC page, see step 4 |
+
+Do not `sync` while a batch runs if `pixi.lock` changed (the env would be rebuilt under the job). Directly on kirpc602:
+
 ```bash
 L=/mnt/Data/kko/gcseg/logs; mkdir -p $L
 # QA first: one sample per acquisition day / setting, stop after ortho + results + montage
@@ -96,7 +109,19 @@ GCSEG_RUN_DIR=<runs_root> pixi run -e headless headless <data_root>/<id>/<id>.om
 
 ## 4. QA one sample first
 
-Run the first sample alone and look before starting the rest:
+Run the first sample alone and look before starting the rest. The QC page puts every sample of the project on one
+page (table against the reference batch, group means, ortho outline + raw projections, first montage page, GC-size
+histogram); the batch rewrites it at the end of every run:
+
+```bash
+tools/kirpc qc <PROJECT>          # from the workstation: build on kirpc602, copy to runs/<PROJECT>/, open in the browser
+pixi run -e headless qc projects/<PROJECT>.yaml     # on kirpc602 itself: <runs_root>/qc.html
+```
+
+Values outside the `qc_reference` batches' range (manifest key; e.g. TT26) are highlighted. In the histogram, grey
+bars are objects below 1e6 µm³ (~124 µm across): a tall grey peak means many small fragments, i.e. over-segmentation.
+
+What to look for:
 
 - `ortho_labels.png`: outlines sit on bright GC-channel blobs; no outlines along the tissue edge or in haze.
 - `montage/montage_001.png`: largest objects first; flagged (orange) objects should be few and plausibly merged or
