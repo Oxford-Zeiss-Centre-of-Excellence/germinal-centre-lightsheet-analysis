@@ -7,7 +7,7 @@ import os
 import numpy as np
 import pytest
 
-from gcseg_arivis.sis import SisPlaneReader
+from gcseg.io.sis import SisPlaneReader
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FIXTURES = os.path.join(ROOT, "tests", "fixtures", "sis_probe")   # gold standard: converted by arivis Pro 4.4.0

@@ -5,7 +5,6 @@ import sys
 
 from .config import SampleConfig
 from .preview import LocalSource
-from .registry import remember
 
 
 def main(argv=None):
@@ -20,7 +19,6 @@ def main(argv=None):
     cfg = SampleConfig.for_data(a.data, a.method)
     cfg.set_data(src.shape, a.calibration or cfg.data.get("calibration_um") or src.voxel_um)
     cfg.save(event="open", source="studio")
-    remember(cfg.path, src.shape, str(getattr(src, "dtype", "")), src.voxel_um, a.data)
     edit(src, cfg, os.path.basename(a.data))
     print("parameters saved in", cfg.path)
     return 0

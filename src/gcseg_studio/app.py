@@ -1,14 +1,13 @@
-"""GC Studio: per-data parameter editor with a quick preview (PyQt5). Looks like arivis Pro (light Fusion theme).
+"""GC Studio: per-data parameter editor with a quick preview (PyQt5). Light Fusion theme.
 
     pixi run gc-studio data/M434F/M434F.sis          # also .tif / .ome.zarr
-Opened from the arivis Python Segmenter (Open GC Studio checkbox) on the data arivis serves; OK continues the run.
 Every change auto-saves to the data's sibling YAML (gcseg_studio.config).
 """
 import os
 import sys
 
 # Import the numeric stack (MKL/LAPACK DLLs) BEFORE PyQt5: importing Qt first changes the Windows DLL search order,
-# after which scipy.linalg (pulled in by scikit-image) dies with 0xC06D007F. See docs/arivis_gotchas.md 15.
+# after which scipy.linalg (pulled in by scikit-image) dies with 0xC06D007F. See archive/arivis/docs/arivis_gotchas.md 15.
 import numpy as np  # noqa: E402
 import scipy.linalg  # noqa: E402,F401
 import skimage.measure  # noqa: E402,F401
@@ -19,7 +18,7 @@ from gcseg import FRAMEWORK_PARAMS, get_method
 from . import preview as pv
 from .config import SampleConfig
 
-ARIVIS_QSS = """
+LIGHT_QSS = """
 QWidget { font-family: 'Segoe UI'; font-size: 9pt; color: #1e1e1e; }
 QDialog, QMainWindow { background: #f0f0f0; }
 QGroupBox { border: 1px solid #c8c8c8; border-radius: 2px; margin-top: 14px; background: #f7f7f7; }
@@ -287,7 +286,7 @@ def app_instance():
     if _APP is None:
         _APP = QtWidgets.QApplication.instance() or QtWidgets.QApplication(["gc-studio"])
         _APP.setStyle("Fusion")
-        _APP.setStyleSheet(ARIVIS_QSS)
+        _APP.setStyleSheet(LIGHT_QSS)
     return _APP
 
 

@@ -1,4 +1,4 @@
-"""Read-only arivis document reader (gcseg_arivis.doc) against a synthetic document with the real 4.4 schema,
+"""Read-only arivis document reader (gcseg.io.arivis_doc) against a synthetic document with the real 4.4 schema,
 plus an optional check against the real data documents when present."""
 import json
 import os
@@ -6,7 +6,7 @@ import sqlite3
 
 import pytest
 
-from gcseg_arivis import doc
+from gcseg.io import arivis_doc as doc
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 

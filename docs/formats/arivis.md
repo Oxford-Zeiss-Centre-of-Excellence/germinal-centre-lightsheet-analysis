@@ -2,14 +2,14 @@
 
 Status: **observed on arivis Pro 4.4.0 (build 25505)** with documents created by importing ImageJ TIFFs. Nothing here
 is an official specification; every statement is something we read from real files. Fields marked *unconfirmed* are
-guesses. Reader: [`src/gcseg_arivis/doc.py`](../../src/gcseg_arivis/doc.py), tests:
-[`tests/adapters_arivis/test_doc_reader.py`](../../tests/adapters_arivis/test_doc_reader.py).
+guesses. Reader: `src/gcseg/io/arivis_doc.py` (kept after the arivis front end was archived, so legacy `.sis`
+documents stay readable, e.g. by GC Studio), tests: `tests/lib/test_doc_reader.py`, `tests/lib/test_sis_reader.py`.
 
 ```
-pixi run arivis-inspect data/<sample>/<sample>.sis           # summary (works while arivis is closed or open)
-pixi run arivis-inspect data/<sample>/<sample>.sis --json    # everything, machine-readable
-pixi run arivis-inspect <doc.sis> --extract <pipeline> out.pipeline
-pixi run arivis-inspect <doc.sis> --objects ["<tag>"]        # object store as JSON
+pixi run sis-inspect data/<sample>/<sample>.sis           # summary (works while arivis is closed or open)
+pixi run sis-inspect data/<sample>/<sample>.sis --json    # everything, machine-readable
+pixi run sis-inspect <doc.sis> --extract <pipeline> out.pipeline
+pixi run sis-inspect <doc.sis> --objects ["<tag>"]        # object store as JSON
 ```
 
 **Never write to these files.** arivis keeps them consistent with each other (revisions, snapshots, journals). While a
@@ -27,7 +27,7 @@ document is open, arivis holds the `.sis` **exclusively** (even reads fail); the
 
 Importing a `.zpipeline` extracts its bundle next to the `.sis` (`<name>/<pipeline>/operation-2/...`). Scaled Input ROI
 runs create `<name>-Input ROI (n).sis` copies in the "Folder for new analysis documents" (see
-[arivis_gotchas.md](../arivis_gotchas.md) section 11).
+`archive/arivis/docs/arivis_gotchas.md` section 11).
 
 ## `.sis`
 
@@ -46,7 +46,7 @@ set; `visibleName` = source file, `MetaData/PixelSize width/height/depth` in um,
 `ColorSettings`, `Plane(id, index, zoomLevel)` (1-based `id`, 0-based `index`), `Tiles(width, height, tileNumX,
 tileNumY)`, `CompressionCodes/Compression(id, name)` (codec 1 = `compression/gzip`), `SplitterFile`, `Ticks`.
 
-**Pixel tiles (decoded, bit-exact; reader [`src/gcseg_arivis/sis.py`](../../src/gcseg_arivis/sis.py)).** Per plane
+**Pixel tiles (decoded, bit-exact; reader `src/gcseg/io/sis.py`).** Per plane
 (`plane_id` = z + 1) and channel (`channel_id`), the header's `<Plane zoomLevel=Z><Rect width=W height=H/><Tiles width=TW
 height=TH .../></Plane>` and the `.metadata` tile index give the records (`tile_index` 0..), each one gzip stream at
 byte `position` of the `.sis`, dtype from `<PixelType name>` (little endian). **Every record has the same length,
@@ -107,8 +107,8 @@ gcseg run saves (`runs/<time>_<method>/labels.tif` + `run.json`) instead of deco
 Zip: `pipeline.spec` (JSON: name, operations whose file properties point into the bundle, e.g.
 `"path": "zpipeline:operation-2\\gc_subtraction.py", "property": "ScripFilePath"`), `pipeline.xml`, and
 `operation-<n>/` folders with the referenced files. arivis exports may contain the same zip entry twice; "include entire
-folder" additionally adds the script folder's `__pycache__`. See [arivis_pixi_setup.md](../arivis_pixi_setup.md) and
-[arivis_gotchas.md](../arivis_gotchas.md) for the Python Segmenter settings (`ScripFilePath`, `Parameters` list).
+folder" additionally adds the script folder's `__pycache__`. See `archive/arivis/docs/arivis_pixi_setup.md` and
+`archive/arivis/docs/arivis_gotchas.md` for the Python Segmenter settings (`ScripFilePath`, `Parameters` list).
 
 ## Open questions
 

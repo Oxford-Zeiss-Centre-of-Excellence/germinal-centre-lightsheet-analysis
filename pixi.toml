@@ -3,7 +3,8 @@ name = "gcseg"
 channels = ["conda-forge"]
 platforms = ["win-64", "linux-64"]
 
-# Python 3.8 is required: this env doubles as the arivis Pro 4.4 External Python Interpreter.
+# default env: library, offline tests, GC Studio (PyQt5). Python 3.8 is historical (the retired arivis Pro 4.4
+# interpreter, see archive/arivis); the library stays 3.8-compatible.
 [dependencies]
 python = "3.8.*"
 numpy = "<1.25"
@@ -19,35 +20,16 @@ pyyaml = "*"
 [pypi-dependencies]
 gcseg = { path = ".", editable = true }
 
-# arivis itself only exists on Windows; on Linux the same env runs the library + offline tests (arivis tests skip).
-[target.win-64.dependencies]
-pywin32 = "*"
-
-[target.win-64.pypi-dependencies]
-arivis-vision4d = { path = "C:/Program Files/arivis Pro/Python3/dist/arivis_vision4d-4.4.0.25505-py3-none-any.whl" }
-
 [tasks]
-test = 'python -m pytest -m "not arivis" -q tests'
+test = "python -m pytest -q tests"
 gcseg = "python -m gcseg"
 preview = "python -m gcseg run --bin 4 --no-fullres --tag preview"
 gc-studio = "python -m gcseg_studio"
-# arivis adapter (Windows + arivis Pro)
-gen-arivis = "python -m gcseg_arivis.generate"
-arivis-python = 'python -c "import sys; print(sys.executable)"'
-arivis-check = "python -m gcseg_arivis.check"
-arivis-regress = "python -m pytest -m arivis -s -q tests/adapters_arivis/test_live_arivis.py"
-arivis-params = "python -m gcseg_arivis.live"
-arivis-ortho = "python -m gcseg_headless ortho"
-arivis-fiji = "python -m gcseg_headless fiji"
-arivis-montage = "python -m gcseg_headless montage"
-arivis-results = "python -m gcseg_headless results"
-arivis-deliver = "python -m gcseg_headless deliver"
-arivis-objects = "python -m gcseg_headless objects"
-arivis-inspect = "python -m gcseg_arivis.doc"
-arivis-sync = "python -m gcseg_arivis.sync"
+# read-only inspector for legacy arivis .sis documents (gcseg.io.arivis_doc)
+sis-inspect = "python -m gcseg.io.arivis_doc"
 
-# ---- headless env: OME-Zarr pipeline + 3D rendering, no GUI (Linux or Windows). Zarr v3 needs Python >=3.11, so
-# this env can never be the arivis (py3.8) interpreter; gcseg itself stays py3.8-compatible.
+# ---- headless env: OME-Zarr pipeline + 3D rendering, no GUI (Linux or Windows); the production route.
+# Zarr v3 needs Python >=3.11; gcseg itself stays py3.8-compatible.
 [feature.headless.dependencies]
 python = "3.12.*"
 numpy = ">=1.26"
@@ -77,15 +59,25 @@ results = "python -m gcseg_headless results"
 deliver = "python -m gcseg_headless deliver"
 render = "python -m gcseg_headless render"
 headless = "python -m gcseg_headless all"
-test-headless = 'python -m pytest -m "not arivis" -q tests/lib tests/headless'
+test-headless = "python -m pytest -q tests/lib tests/headless"
 
-# ---- optional NVIDIA GPU acceleration for the arivis env (same Python 3.8 + cupy 12, the last line supporting 3.8).
-# Point arivis at .pixi/envs/gpu/python.exe instead of .pixi/envs/default/python.exe to use it.
+# ---- optional NVIDIA GPU acceleration for the default env (same Python 3.8 + cupy 12, the last line supporting 3.8).
 [feature.gpu.dependencies]
 cupy = "12.*"
 cuda-version = "12.*"
 
+# ---- docs site: mkdocs-material (pixi run -e docs docs-serve / docs-build)
+[feature.docs.dependencies]
+python = "3.12.*"
+mkdocs = "*"
+mkdocs-material = "*"
+
+[feature.docs.tasks]
+docs-serve = "mkdocs serve"
+docs-build = "mkdocs build --strict"
+
 [environments]
 headless = { features = ["headless"], no-default-feature = true }
-gpu = { features = ["gpu"], solve-group = "arivis" }
-default = { solve-group = "arivis" }
+docs = { features = ["docs"], no-default-feature = true }
+gpu = { features = ["gpu"], solve-group = "default" }
+default = { solve-group = "default" }

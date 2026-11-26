@@ -1,4 +1,4 @@
-"""Image stack sources for the CLI / notebooks (arivis has its own reader in its adapter).
+"""Image stack sources for the CLI / notebooks (legacy arivis .sis planes: gcseg.io.sis).
 
 A source exposes: shape (Z, Y, X), n_channels, voxel_um (z, y, x), read_slab(ch, z0, z1).
 Requires the optional extras: tifffile (TIFF) and zarr>=3 (OME-Zarr, Python >=3.11).

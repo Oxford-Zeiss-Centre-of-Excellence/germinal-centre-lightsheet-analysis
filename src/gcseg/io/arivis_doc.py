@@ -7,9 +7,9 @@ An arivis document `<name>.sis` comes with SQLite siblings; see docs/formats/ari
     <name>.objects    SQLite: object store (objects, bounds, tags, features, geometry/mesh blobs)
     <name>.cache      SQLite: cached feature values
 
-    pixi run arivis-inspect data/M434F/M434F.sis                 # summary
-    pixi run arivis-inspect data/M434F/M434F.sis --json          # machine-readable (for agents)
-    pixi run arivis-inspect data/M434F/M434F.sis --extract gc_subtraction out.pipeline
+    pixi run sis-inspect data/M434F/M434F.sis                 # summary
+    pixi run sis-inspect data/M434F/M434F.sis --json          # machine-readable (for agents)
+    pixi run sis-inspect data/M434F/M434F.sis --extract gc_subtraction out.pipeline
 
 Everything is opened read-only (SQLite `mode=ro`); nothing here ever writes to an arivis document.
 """
@@ -263,7 +263,7 @@ def _print_summary(s):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="arivis-inspect", description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(prog="sis-inspect", description=__doc__.split("\n")[0])
     ap.add_argument("document", help=".sis (or sibling) of an arivis document")
     ap.add_argument("--json", action="store_true", help="full machine-readable summary")
     ap.add_argument("--objects", metavar="TAG", nargs="?", const="", help="list objects (optionally of one tag) as JSON")

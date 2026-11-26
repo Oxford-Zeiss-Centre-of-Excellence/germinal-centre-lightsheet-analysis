@@ -8,16 +8,18 @@ library (`gcseg`) with thin front ends that all share one runner, one per-sample
                                    |
    OME-Zarr / TIFF --> headless ---+                                 +--> ortho PNGs (GC channel + outlines)
                                    +--> gcseg runner + method ----> run folder (labels.tif + run.json)
-   arivis Pro .sis --> arivis -----+      (pure functions)           +--> rotating volume / surface GIFs
-                                                                     +--> arivis objects (arivis front end only)
+   crop preview  --> GC Studio ----+      (pure functions)           +--> results, objects.csv, montage, Fiji, GIFs
+                                                                     +--> delivery zip + summary.csv
 ```
 
 | Front end | Package | Runs on | Use |
 |---|---|---|---|
 | **headless** | `gcseg_headless` | Linux / Windows, no GUI | batch segmentation from OME-Zarr, QA renderings ([docs/headless.md](docs/headless.md)) |
-| **arivis** | `gcseg_arivis` + generated `adapters/arivis/` | Windows + arivis Pro 4.4 | Python Segmenter in an arivis pipeline ([docs/arivis_pixi_setup.md](docs/arivis_pixi_setup.md)) |
 | **GC Studio** | `gcseg_studio` | desktop (Qt) | tune a sample's parameters on a live crop preview |
 | **CLI** | `gcseg.cli` | anywhere | `gcseg list`, quick full-resolution masks for Fiji |
+
+The arivis Pro 4.4 front end was retired in November 2026: see [archive/arivis/](archive/arivis/README.md); its last
+working state is the tag `arivis-final`.
 
 ## How it works
 
@@ -29,8 +31,7 @@ parameters and known limits are in [docs/methods/gc_subtraction.md](docs/methods
 
 ## Quick start: headless (OME-Zarr)
 
-Requirements: [pixi](https://pixi.sh). On Linux, set `export PIXI_FROZEN=true` first (see
-[docs/headless.md](docs/headless.md#linux)).
+Requirements: [pixi](https://pixi.sh). On Linux, `export PIXI_FROZEN=true` keeps runs on the committed lock.
 
 ```bash
 pixi run to-zarr --input data/M434F.tif               # once per sample: sharded OME-Zarr -> data/M434F/M434F.ome.zarr
@@ -45,50 +46,33 @@ Each sample gives one run folder named by its data id, `runs/<sample>/` (a re-ru
 collaborators. The steps are also separate tasks: `segment`, `ortho`,
 `objects`, `results`, `montage`, `fiji`, `render`, `deliver`. With no run folder given, they use the newest one.
 
-## Quick start: arivis Pro
-
-Requirements: Windows, arivis Pro 4.4, pixi. `pixi install`, then `pixi run arivis-check` prints the interpreter
-path to paste into **arivis > Extras > Preferences > Scripting > External Python Interpreter**. Next, import
-[`adapters/arivis/pipelines/gc_subtraction.zpipeline`](adapters/arivis/pipelines/gc_subtraction.zpipeline) in the
-Analysis panel and run it. Every run also saves a run folder, so the same QA works there:
-`pixi run arivis-ortho --raw data/<sample>.tif`. The full setup, interpreter choice (CPU/GPU) and troubleshooting are
-in [docs/arivis_pixi_setup.md](docs/arivis_pixi_setup.md). Read [docs/arivis_gotchas.md](docs/arivis_gotchas.md)
-before you change the script generator.
-
-> Users never generate arivis scripts. `adapters/arivis/` is committed and kept current with
-> `pixi run gen-arivis --all`; tests fail if it is stale. After `git pull`, re-import the `.zpipeline`.
-
 ## Per-sample parameters
 
-Each sample has a YAML sibling next to its data: `data/M434F/M434F.sis`, `data/M434F/M434F.ome.zarr` and
+Each sample has a YAML sibling next to its data: `data/M434F/M434F.ome.zarr`, `data/M434F/M434F.sis` and
 `data/M434F.tif` all map to `M434F.gcseg.yaml`. It holds the method, the channels, the true full-resolution
 calibration and only the values that differ from the method defaults, plus a capped history of edits and runs
-(`source: studio | arivis | headless`). Unknown keys and out-of-range values are rejected.
+(`source: studio | headless | cli`; older entries also `arivis`). Unknown keys and out-of-range values are rejected.
 
 ```bash
-pixi run gc-studio data/M434F/M434F.sis                       # tune on a live crop preview; auto-saves
-pixi run gc-studio data/X.sis --calibration 2.0 4.794 4.794   # set the voxel size (Z Y X, µm) if the file lacks it
+pixi run gc-studio data/M434F/M434F.ome.zarr                 # tune on a live crop preview; auto-saves
+pixi run gc-studio data/X.tif --calibration 2.0 4.794 4.794   # set the voxel size (Z Y X, µm) if the file lacks it
 ```
-
-An arivis run cannot see its document's path. It finds the YAML by the data's fingerprint (shape, dtype, voxel
-size), which GC Studio registers in `%APPDATA%\gcseg\known_data.yaml` (`~/gcseg/` elsewhere).
 
 ## Tasks
 
 | Task | Env | What |
 |---|---|---|
-| `test` / `test-headless` | default / headless | offline tests (py3.8 library + arivis fakes / zarr + rendering) |
+| `test` / `test-headless` | default / headless | offline tests (py3.8 library + Studio / zarr + rendering) |
 | `to-zarr`, `segment`, `ortho`, `render`, `headless` | headless | the headless pipeline ([docs/headless.md](docs/headless.md)) |
 | `gc-studio` | default | parameter tuning GUI |
 | `gcseg list`, `gcseg run`, `preview` | default | method listing; CLI masks for Fiji |
-| `gen-arivis`, `arivis-check`, `arivis-python`, `arivis-params`, `arivis-regress` | default | arivis script generation and live checks |
-| `arivis-ortho`, `arivis-inspect`, `arivis-sync` | default | ortho QA of an arivis run; read-only `.sis` inspector; YAML <-> pipeline sync |
+| `sis-inspect` | default | read-only inspector for legacy arivis `.sis` documents |
 
 | Env | Python | Purpose |
 |---|---|---|
-| `default` | 3.8 | library, tests, GC Studio, **arivis External Python Interpreter** |
-| `gpu` | 3.8 | `default` + cupy 12 (optional GPU interpreter for arivis, Windows) |
-| `headless` | 3.12 | OME-Zarr v3, pyvista/VTK rendering. Never give this one to arivis |
+| `default` | 3.8 | library, tests, GC Studio (3.8 is historical: the former arivis interpreter) |
+| `gpu` | 3.8 | `default` + cupy 12 (optional) |
+| `headless` | 3.12 | OME-Zarr v3, pyvista/VTK rendering; the production pipeline |
 
 ## Repository layout
 
@@ -98,13 +82,13 @@ src/gcseg/                library: no front-end imports, Python >= 3.8
   runner.py               slab-wise read -> bin -> method -> upsampled labels (every front end)
   runs.py                 run folder format (labels.tif + run.json), written by every front end
   render/                 QA from a run folder: grid sampling, ortho PNGs, rotating GIFs (pyvista)
-  io/, ops.py, params.py, registry.py, cli.py
+  io/                     TIFF / OME-Zarr stacks; read-only legacy arivis .sis reader (sis.py, arivis_doc.py)
+  ops.py, params.py, registry.py, cli.py
 src/gcseg_headless/       headless front end: OME-Zarr/TIFF -> run folder -> renderings
-src/gcseg_arivis/         arivis front end (the only code that imports arivis): bridge, script generator, live tools
-src/gcseg_studio/         GC Studio + per-sample YAML (config.py) + fingerprint registry
-adapters/arivis/          GENERATED arivis scripts/ and pipelines/ (.zpipeline), probes/
-tests/                    lib/, headless/, adapters_arivis/ (fake and live arivis), studio/, fixtures/
-tools/                    TIFF -> OME-Zarr, re-locking pixi without arivis, .sis probe generator
+src/gcseg_studio/         GC Studio + per-sample YAML (config.py)
+tests/                    lib/, headless/, studio/, fixtures/
+tools/                    TIFF -> OME-Zarr, .sis probe generator
+archive/arivis/           retired arivis Pro front end (reference only; tag arivis-final)
 ```
 
 New methods: [docs/adding_a_method.md](docs/adding_a_method.md).
@@ -115,7 +99,6 @@ New methods: [docs/adding_a_method.md](docs/adding_a_method.md).
 |---|---|
 | [docs/methods/gc_subtraction.md](docs/methods/gc_subtraction.md) | Method `gc_subtraction`: steps, parameters, why, known limits |
 | [docs/headless.md](docs/headless.md) | Headless pipeline, outputs, rendering, Linux notes |
-| [docs/arivis_pixi_setup.md](docs/arivis_pixi_setup.md) | arivis: interpreter setup, importing the bundle, scaling, troubleshooting |
-| [docs/arivis_gotchas.md](docs/arivis_gotchas.md) | arivis parameter-parser rules, DLL crash, pipe throughput, API facts |
-| [docs/formats/arivis.md](docs/formats/arivis.md) | arivis document format (read-only reader `pixi run arivis-inspect`) |
-| [docs/adding_a_method.md](docs/adding_a_method.md) | Writing and registering a new method, generating its arivis GUI |
+| [docs/formats/arivis.md](docs/formats/arivis.md) | legacy arivis document format (read-only reader `pixi run sis-inspect`) |
+| [docs/adding_a_method.md](docs/adding_a_method.md) | Writing and registering a new method |
+| [archive/arivis/](archive/arivis/README.md) | retired arivis Pro front end: what it was, status, how to resurrect |

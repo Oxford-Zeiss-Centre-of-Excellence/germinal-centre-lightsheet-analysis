@@ -1,4 +1,4 @@
-"""Quick-preview engine: run a method on a crop of the data (Qt- and arivis-free; used by GC Studio and tests).
+"""Quick-preview engine: run a method on a crop of the data (Qt-free; used by GC Studio and tests).
 
 A *source* exposes `shape` (z, c, y, x), `voxel_um` (z, y, x) and `read(channel, z0, z1, y0, y1, x0, x1)`.
 """
@@ -12,13 +12,13 @@ from gcseg import get_method, ops
 
 
 class LocalSource(object):
-    """TIFF (ImageJ ZCYX), OME-Zarr (headless env) or arivis .sis (decoded directly from disk, read-only)."""
+    """TIFF (ImageJ ZCYX), OME-Zarr (headless env) or a legacy arivis .sis (decoded directly from disk, read-only)."""
 
     def __init__(self, path):
         self.path = path
         low = path.lower().rstrip("\\/")
         if low.endswith(".sis"):
-            from gcseg_arivis.sis import SisPlaneReader
+            from gcseg.io.sis import SisPlaneReader
             self._sis = SisPlaneReader(path)
             self.shape = self._sis.shape
             hdr = self._sis.doc.header()["scopes"][0].get("pixel_size_um", {})
@@ -47,7 +47,7 @@ class LocalSource(object):
 
 
 class ArrayReaderSource(object):
-    """Wrap any `read(ch, z0, z1, y0, y1, x0, x1)` callable (e.g. arivis read_imagedata inside a run)."""
+    """Wrap any `read(ch, z0, z1, y0, y1, x0, x1)` callable (e.g. an in-memory array in tests)."""
 
     def __init__(self, shape, voxel_um, read):
         self.shape, self.voxel_um, self.read = tuple(shape), tuple(voxel_um), read
