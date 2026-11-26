@@ -105,8 +105,28 @@ def default_output(path):
     return os.path.join(os.path.dirname(os.path.abspath(path)), name, name + ".ome.zarr")
 
 
-def convert(path, out, name=None, z_limit=0, clevel=3, log=print):
-    """Convert `path` (TIFF or slice folder) to the OME-Zarr `out`; returns (out, shape ZCYX, voxel_um zyx)."""
+def set_voxel(out, voxel_um, log=print):
+    """Rewrite the level scales of an existing OME-Zarr to the full-resolution voxel (z, y, x) um (wrong file
+    metadata, e.g. the wrong magnification selected at acquisition). Returns True if anything changed."""
+    import zarr
+    g = zarr.open_group(out, mode="r+")
+    ome = g.attrs["ome"]
+    changed = False
+    for ds in ome["multiscales"][0]["datasets"]:
+        k = int(ds["path"])
+        tr = ds["coordinateTransformations"][0]
+        new = tr["scale"][:2] + [float(v) * 2 ** k for v in voxel_um]
+        if any(abs(a - b) > 1e-6 for a, b in zip(tr["scale"], new)):
+            tr["scale"], changed = new, True
+    if changed:
+        g.attrs["ome"] = ome
+        log("%s: voxel set to %s um (z, y, x)" % (out, tuple(voxel_um)))
+    return changed
+
+
+def convert(path, out, name=None, z_limit=0, clevel=3, log=print, voxel_um=None):
+    """Convert `path` (TIFF or slice folder) to the OME-Zarr `out`; returns (out, shape ZCYX, voxel_um zyx).
+    `voxel_um` (z, y, x) overrides the voxel size read from the file."""
     import zarr
     from zarr.codecs import BloscCodec
 
@@ -114,7 +134,9 @@ def convert(path, out, name=None, z_limit=0, clevel=3, log=print):
     nz, nc, ny, nx = src.shape
     if z_limit:
         nz = min(nz, z_limit)
-    z_um, y_um, x_um = src.voxel_um
+    if voxel_um and any(abs(a - b) > 1e-6 for a, b in zip(voxel_um, src.voxel_um)):
+        log("%s: file voxel %s um overridden by %s" % (os.path.basename(path), src.voxel_um, tuple(voxel_um)))
+    z_um, y_um, x_um = (float(v) for v in voxel_um) if voxel_um else src.voxel_um
     name = name or os.path.basename(out).split(".")[0]
     log("%s: source %s -> z %d | voxel um (z,y,x) = (%.3f, %.4f, %.4f) | channels %s"
         % (name, src.shape, nz, z_um, y_um, x_um, src.labels))

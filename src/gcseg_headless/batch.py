@@ -60,6 +60,11 @@ def ensure_config(m, s, zarr, shape_zcyx, voxel_um, log):
     from gcseg_studio.config import SampleConfig
     cfg = SampleConfig.for_data(zarr)
     if os.path.exists(cfg.path):
+        cal = s.get("calibration_um")                     # the manifest's calibration is a fact, not a tuning
+        if cal and [float(v) for v in cal] != [float(v) for v in (cfg.data.get("calibration_um") or [])]:
+            cfg.set_data(calibration_um=cal)
+            cfg.save(event="calibration", source="batch", calibration_um=[float(v) for v in cal])
+            log("%s: calibration in %s set to %s um" % (s["id"], cfg.path, cal))
         return cfg.path
     cfg.set(params=m.get("params") or {}, framework=m.get("framework") or {}, channels=m.get("channels") or {})
     cfg.set_data(shape_zcyx=shape_zcyx, calibration_um=s.get("calibration_um") or voxel_um)
@@ -80,15 +85,17 @@ def process(m, s, until, force, opts, log):
     from gcseg.deliver import deliver
     from gcseg.render import fiji, montage, objects, ortho, results, volume
     from .segment import segment
-    from .to_zarr import convert
+    from .to_zarr import convert, set_voxel
 
     sid = s["id"]
     zarr = zarr_path(m, s)
     if not os.path.exists(zarr):
         src = os.path.join(m["source_root"], s["source"])
-        convert(src, zarr, name=sid, log=log)
+        convert(src, zarr, name=sid, log=log, voxel_um=s.get("calibration_um"))
     else:
         log("%s: %s exists, not re-converting" % (sid, zarr))
+        if s.get("calibration_um"):
+            set_voxel(zarr, s["calibration_um"], log=log)
     shape, vox = zarr_info(zarr)
     ensure_config(m, s, zarr, shape, vox, log)
     if until == "convert":

@@ -90,3 +90,30 @@ def test_batch_converts_segments_and_writes_group_summary(slices, tmp_path):
     logs[:] = []
     run_batch(man, only=["A"], until="convert", log=logs.append)
     assert any("not re-converting" in l for l in logs)
+
+
+def test_manifest_calibration_overrides_wrong_file_metadata(slices, tmp_path):
+    """17 Nov MT26 case: the file says 2.4 um but the true pixel is 3.0 um -> zarr scales + YAML follow the manifest,
+    also for a sample converted (and its YAML written) before the calibration was known."""
+    import yaml
+    import zarr
+    from gcseg_headless.batch import run_batch
+    folder, _ = slices
+    m = {"project": "P", "source_root": os.path.dirname(folder), "data_root": str(tmp_path / "data"),
+         "runs_root": str(tmp_path / "runs"), "samples": [{"id": "A", "group": "G", "source": "RM-1"}]}
+    man = str(tmp_path / "P.yaml")
+
+    def scale(k):
+        g = zarr.open_group(str(tmp_path / "data" / "A" / "A.ome.zarr"), mode="r")
+        return g.attrs["ome"]["multiscales"][0]["datasets"][k]["coordinateTransformations"][0]["scale"][2:]
+
+    def cal():
+        return yaml.safe_load(open(str(tmp_path / "data" / "A" / "A.gcseg.yaml")))["calibration_um"]
+
+    yaml.safe_dump(m, open(man, "w"))
+    run_batch(man, until="convert", log=lambda s: None)                 # converted with the (wrong) file voxel
+    assert scale(0) == [1.0, 2.4, 2.4] and cal() == [1.0, 2.4, 2.4]
+    m["samples"][0]["calibration_um"] = [1.0, 3.0, 3.0]
+    yaml.safe_dump(m, open(man, "w"))
+    run_batch(man, until="convert", log=lambda s: None)                 # resume: metadata fixed, no re-conversion
+    assert scale(0) == [1.0, 3.0, 3.0] and scale(1) == [2.0, 6.0, 6.0] and cal() == [1.0, 3.0, 3.0]

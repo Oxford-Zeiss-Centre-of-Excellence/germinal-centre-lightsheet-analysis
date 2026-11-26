@@ -1,7 +1,8 @@
 # MT26 X-31 flu, TATO vs MFAT: 10 spleens, UltraII 0.63x, imaged by Luca 17-18 Nov 2026; requested 26 Nov 2026.
 # Raw: per-Z OME-TIFF slices, C00 = 488 reference/autofluorescence, C01 = 568 tdTomato GCs (checked visually).
-# Voxel from the OME metadata: 17 Nov samples report 2 x 3.776 x 3.776 um, 18 Nov samples 2 x 4.794 x 4.794 um
-# although all are named 0d63zoom -> TO CONFIRM with the imager; override per sample with calibration_um if wrong.
+# Voxel: all imaged at 0.63x = 2 x 4.794 x 4.794 um. The 17 Nov files report 3.776 um because the wrong
+# magnification was selected in the acquisition software (confirmed by Luca, 26 Nov 2026) -> calibration_um below.
+# RM-1043b: tube top and side labels differ; id kept as acquired until Robert confirms.
 project: MT26_flu
 source_root: "/home/kko/mnt/RFS/Mitochondrial fusion/MT26/TATO vs MFAT X-31 lightsheet/RM"
 data_root: /mnt/Data/kko/gcseg/data/MT26_flu       # kirpc602 HDD RAID (ZFS)
@@ -10,9 +11,9 @@ deliver_to: "/home/kko/mnt/RFS/Mitochondrial fusion/MT26/TATO vs MFAT X-31 light
 channels: {gc: 2, ref: 1}
 params: {seed: 4.0}                                 # same as the delivered TT26 batch
 samples:
-  - {id: RM-1034c, group: TATO, source: "261117_RM-1034c_tato-0d63zoom-448_60p-568_60p-50ms-LR_16-43-48"}
-  - {id: RM-473e, group: MFAT, source: "261117_RM-473e_mfat-0d63zoom-448_60p-568_60p-50ms-LR_16-08-02"}
-  - {id: RM-473f, group: MFAT, source: "261117_RM-473f_mfat-0d63zoom-448_60p-568_60p-50ms-LR_17-06-07"}
+  - {id: RM-1034c, group: TATO, source: "261117_RM-1034c_tato-0d63zoom-448_60p-568_60p-50ms-LR_16-43-48", calibration_um: [2.0, 4.794359, 4.794359]}
+  - {id: RM-473e, group: MFAT, source: "261117_RM-473e_mfat-0d63zoom-448_60p-568_60p-50ms-LR_16-08-02", calibration_um: [2.0, 4.794359, 4.794359]}
+  - {id: RM-473f, group: MFAT, source: "261117_RM-473f_mfat-0d63zoom-448_60p-568_60p-50ms-LR_17-06-07", calibration_um: [2.0, 4.794359, 4.794359]}
   - {id: RM-1034a, group: TATO, source: "261118_RM-1034a_tato-0d63zoom-448_60p-568_60p-50ms-LR_11-46-12"}
   - {id: RM-1034e, group: TATO, source: "261118_RM-1034e_tato-0d63zoom-448_60p-568_60p-50ms-LR_10-27-53"}
   - {id: RM-1034f, group: TATO, source: "261118_RM-1034f_tato-0d63zoom-448_60p-568_60p-50ms-LR_10-00-23"}
