@@ -2,7 +2,7 @@
 # Raw: per-Z OME-TIFF slices, C00 = 488 reference/autofluorescence, C01 = 568 tdTomato GCs (checked visually).
 # Voxel: all imaged at 0.63x = 2 x 4.794 x 4.794 um. The 17 Nov files report 3.776 um because the wrong
 # magnification was selected in the acquisition software (confirmed by Luca, 26 Nov 2026) -> calibration_um below.
-# RM-1043b: tube top and side labels differ; id kept as acquired until Robert confirms.
+# RM-1043b: tube top and side labels differed; Robert confirmed TATO 104.3b (= 1043b, TATO), 26 Nov 2026.
 project: MT26_flu
 source_root: "/home/kko/mnt/RFS/Mitochondrial fusion/MT26/TATO vs MFAT X-31 lightsheet/RM"
 data_root: /mnt/Data/kko/gcseg/data/MT26_flu       # kirpc602 HDD RAID (ZFS)

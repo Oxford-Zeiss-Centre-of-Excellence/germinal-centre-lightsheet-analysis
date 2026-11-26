@@ -17,7 +17,7 @@ arrives; update the status when delivered.
 | Format | per-Z OME-TIFF slices, one folder per spleen, channel files `C00` / `C01`; ~352 GB in total |
 | Voxel (z, y, x) | 2 x 4.794 x 4.794 µm for all (0.63x, as TT26). The 17 Nov files (RM-1034c, RM-473e, RM-473f) report 3.776 µm because the wrong magnification was selected in the acquisition software (Luca, 26 Nov 2026); corrected with `calibration_um` in the manifest. |
 | Channels | 2: `C01` = 568 nm tdTomato (GC), `C00` = 488 nm (reference) |
-| Groups | TATO: RM-1034a/c/e/f, RM-1043b (tube top and side labels differ; kept as acquired until Robert confirms); MFAT: RM-473b/c/e/f, RM-511d |
+| Groups | TATO: RM-1034a/c/e/f, RM-1043b (tube labels differed; Robert confirmed TATO 104.3b, 26 Nov 2026); MFAT: RM-473b/c/e/f, RM-511d |
 | Manifest | `projects/MT26_flu.yaml` ([runbook](runbook.md#2-write-the-project-manifest)) |
 | Results to | `gcseg_results/` next to the raw data on the RFS share |
 | Data / runs | kirpc602 `/mnt/Data/kko/gcseg/{data,runs}/MT26_flu`, logs in `/mnt/Data/kko/gcseg/logs/` |
