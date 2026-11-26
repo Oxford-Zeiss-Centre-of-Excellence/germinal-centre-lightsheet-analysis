@@ -122,3 +122,29 @@ def test_manifest_calibration_overrides_wrong_file_metadata(slices, tmp_path):
     yaml.safe_dump(m, open(man, "w"))
     run_batch(man, until="convert", log=lambda s: None)                 # resume: metadata fixed, no re-conversion
     assert scale(0) == [1.0, 3.0, 3.0] and scale(1) == [2.0, 6.0, 6.0] and cal() == [1.0, 3.0, 3.0]
+
+
+def test_publish_as_folders_unpacks_each_zip_and_skips_unchanged(tmp_path):
+    import zipfile
+    from gcseg_headless.batch import publish
+    runs = tmp_path / "runs"
+    (runs / "delivery").mkdir(parents=True)
+    (runs / "summary.csv").write_text("sample,n_gc\nA,3\n")
+    with zipfile.ZipFile(str(runs / "delivery" / "A.zip"), "w") as z:
+        z.writestr("A/results.txt", "3 GCs")
+        z.writestr("A/montage/montage_001.png", b"png")
+        z.writestr("all_samples_summary.csv", "x")
+    dest = tmp_path / "rfs dest"
+    m = {"deliver_to": str(dest), "runs_root": str(runs), "publish_as": "folders"}
+    logs = []
+    publish(m, logs.append)
+    assert (dest / "A" / "results.txt").read_text() == "3 GCs"
+    assert (dest / "A" / "montage" / "montage_001.png").exists() and (dest / "summary.csv").exists()
+    assert not (dest / "A.zip").exists() and not (dest / "A" / "all_samples_summary.csv").exists()
+    assert not [p for p in os.listdir(str(dest)) if p.startswith(".")]          # no .part / .old left behind
+    logs[:] = []
+    publish(m, logs.append)
+    assert "(0 updated)" in logs[-1]
+    m["publish_as"] = "zip"
+    publish(m, logs.append)
+    assert (dest / "A.zip").exists()

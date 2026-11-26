@@ -9,6 +9,7 @@ data_root: /mnt/Data/kko/gcseg/data/MT26_flu       # kirpc602 HDD RAID (ZFS)
 runs_root: /mnt/Data/kko/gcseg/runs/MT26_flu
 deliver_to: "/home/kko/mnt/RFS/Mitochondrial fusion/MT26/TATO vs MFAT X-31 lightsheet/gcseg_results"
 qc_reference: [/mnt/Data/kko/gcseg/runs/TT26/summary.csv]   # qc.html: flag values outside TT26
+publish_as: folders          # RFS write from kirpc602 tested 26 Nov 2026 (~39 MB/s): plain folders, no zips
 channels: {gc: 2, ref: 1}
 params: {seed: 4.0}                                 # same as the delivered TT26 batch
 samples:

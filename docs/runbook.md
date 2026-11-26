@@ -54,7 +54,8 @@ samples:
 | `source_root` | folder on the mounted share that holds one entry per sample |
 | `data_root` | local fast disk for the converted OME-Zarr and the per-sample YAML (never on RFS) |
 | `runs_root` | run folders, `summary.csv`, `delivery/` |
-| `deliver_to` | RFS folder the delivery zips and `summary.csv` are copied to |
+| `deliver_to` | RFS folder the deliveries and `summary.csv` are copied to |
+| `publish_as` | `folders`: each delivery unpacked into `<deliver_to>/<sample>/` (same content as the zip; replaced atomically, unchanged samples skipped); `zip` (default): the zips themselves. Use folders when kirpc602 can write to the share (test once: create, write, read back, delete) |
 | `channels` | 1-based roles: `gc` = GC reporter, `ref` = reference / autofluorescence channel |
 | `params` | method parameters written into each **new** sample YAML; an existing YAML (tuned in GC Studio) wins |
 | `samples` | `id` (data id; names the run folder and zip), `group` (experimental group, carried into the summary), `source` (entry under `source_root`: a folder of per-(C,Z) OME-TIFF slices or one ImageJ ZCYX `.tif`, detected automatically), optional `calibration_um: [z, y, x]` to override wrong file metadata |
@@ -94,7 +95,7 @@ nohup pixi run -e headless batch projects/<PROJECT>.yaml --publish > $L/<PROJECT
 | `--only ID ...` | just these samples |
 | `--until convert\|segment\|qa\|deliver` | stop after that step (`qa` = objects + ortho + XY slices + results + montage + rotating GIFs) |
 | `--force` | redo samples that already have a delivery zip (e.g. after re-tuning; the QA samples need it to get Fiji/GIFs/zip) |
-| `--publish` | copy `delivery/*.zip` + `summary.csv` to `deliver_to` (only if no sample failed) |
+| `--publish` | copy the deliveries (`publish_as`: folders or zips) + `summary.csv` to `deliver_to` (only if no sample failed) |
 
 Per-sample outcome: `<runs_root>/batch_status.csv` (ok / qa / converted / skipped / failed + error). A failed sample
 does not stop the batch; fix it and re-run the same command.
@@ -143,7 +144,7 @@ After the full batch:
 
 1. Check `<runs_root>/summary.csv` (has a `group` column) and `batch_status.csv`: one row per sample, `n_flagged` small relative to `n_gc`.
 2. Skim each sample's `ortho_labels.png`.
-3. `--publish` copies `<runs_root>/delivery/*.zip` and `summary.csv` to `deliver_to` on RFS (by hand:
+3. `--publish` copies the deliveries (per-sample folders or zips, `publish_as`) and `summary.csv` to `deliver_to` on RFS (zips by hand:
    `rsync -av <runs_root>/delivery/ <runs_root>/summary.csv "<deliver_to>/"`).
 4. Verify the zips open from the share.
 

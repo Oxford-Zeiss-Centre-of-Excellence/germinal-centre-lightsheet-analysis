@@ -10,7 +10,8 @@ Manifest (YAML; relative paths are relative to the repo root):
     source_root: /path/to/raw          # each sample's `source` is relative to it
     data_root: /mnt/Data/.../MT26_flu  # <id>/<id>.ome.zarr + <id>.gcseg.yaml are written here
     runs_root: runs/MT26_flu           # run folders, summary.csv, delivery/
-    deliver_to: /path/on/RFS           # --publish copies delivery/*.zip + summary.csv here
+    deliver_to: /path/on/RFS           # --publish copies the deliveries + summary.csv here
+    publish_as: folders                # folders = one unpacked folder per sample; zip (default) = the zips
     qc_reference: [/.../runs/TT26/summary.csv]   # optional: qc.html highlights values outside these batches' range
     channels: {gc: 2, ref: 1}          # 1-based, written into new sample YAMLs
     params: {seed: 4.0}                # method parameters for new sample YAMLs
@@ -140,15 +141,56 @@ def _status(m, rows):
     return path
 
 
+def _publish_folder(zipf, dest, log):
+    """Unpack one delivery zip into dest/<sample>/ (same content as the zip), atomically: written to .<sample>.part,
+    then swapped in. A marker records the zip it came from, so an unchanged sample is not copied again."""
+    import json
+    import zipfile
+    sid = os.path.splitext(os.path.basename(zipf))[0]
+    target, part, old = (os.path.join(dest, n) for n in (sid, "." + sid + ".part", "." + sid + ".old"))
+    stamp = {"zip": os.path.basename(zipf), "size": os.path.getsize(zipf), "mtime": int(os.path.getmtime(zipf))}
+    marker = os.path.join(target, ".gcseg_published.json")
+    if os.path.exists(marker):
+        with open(marker) as f:
+            if json.load(f) == stamp:
+                return False
+    for d in (part, old):
+        if os.path.exists(d):
+            shutil.rmtree(d)
+    os.makedirs(part)
+    with zipfile.ZipFile(zipf) as z:
+        for info in z.infolist():
+            name = info.filename
+            if name.endswith("/") or not name.startswith(sid + "/"):
+                continue                                            # all_samples_summary.csv: once, at the top
+            out = os.path.join(part, *name[len(sid) + 1:].split("/"))
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            with z.open(info) as src, open(out, "wb") as dst:
+                shutil.copyfileobj(src, dst, 16 << 20)
+    with open(os.path.join(part, ".gcseg_published.json"), "w") as f:
+        json.dump(stamp, f)
+    if os.path.exists(target):
+        os.rename(target, old)
+    os.rename(part, target)
+    if os.path.exists(old):
+        shutil.rmtree(old)
+    log("published %s/ -> %s" % (sid, dest))
+    return True
+
+
 def publish(m, log):
-    """Copy delivery zips + summary.csv (+ status) to the manifest's deliver_to (the collaborator's folder)."""
+    """Copy the deliveries + summary.csv to the manifest's deliver_to (the collaborator's folder).
+    publish_as: zip (default) = the delivery zips; folders = each zip unpacked into <deliver_to>/<sample>/."""
     dest = m.get("deliver_to")
     if not dest:
         raise SystemExit("manifest has no deliver_to")
+    mode = m.get("publish_as", "zip")
+    if mode not in ("zip", "folders"):
+        raise SystemExit("publish_as must be zip or folders, not %r" % mode)
     os.makedirs(dest, exist_ok=True)
     src_dir = os.path.join(m["runs_root"], "delivery")
-    files = [os.path.join(src_dir, f) for f in sorted(os.listdir(src_dir)) if f.endswith(".zip")]
-    files.append(os.path.join(m["runs_root"], "summary.csv"))
+    zips = [os.path.join(src_dir, f) for f in sorted(os.listdir(src_dir)) if f.endswith(".zip")]
+    files = [os.path.join(m["runs_root"], "summary.csv")] + (zips if mode == "zip" else [])
     for f in files:
         t = os.path.join(dest, os.path.basename(f))
         if os.path.exists(t) and os.path.getsize(t) == os.path.getsize(f) and os.path.getmtime(t) >= os.path.getmtime(f):
@@ -156,7 +198,8 @@ def publish(m, log):
         log("copy %s -> %s" % (os.path.basename(f), dest))
         shutil.copy2(f, t + ".part")
         os.replace(t + ".part", t)
-    log("published %d files to %s" % (len(files), dest))
+    n = sum(_publish_folder(z, dest, log) for z in zips) if mode == "folders" else 0
+    log("published to %s as %s: %d samples%s" % (dest, mode, len(zips), (" (%d updated)" % n) if mode == "folders" else ""))
 
 
 def run_batch(manifest, only=None, until="deliver", force=False, do_publish=False, opts=None, log=print):
