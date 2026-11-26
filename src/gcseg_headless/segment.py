@@ -19,8 +19,9 @@ def sample_name(path):
     return os.path.basename(path.rstrip("/\\")).split(".")[0]
 
 
-def segment(data, level=None, bin_factor=None, root=None, log=print):
-    """Run the sample's method on `data`; returns the run folder. Appends a `run` entry to the sample's YAML."""
+def segment(data, level=None, bin_factor=None, root=None, log=print, extra_meta=None):
+    """Run the sample's method on `data`; returns the run folder. Appends a `run` entry to the sample's YAML.
+    `extra_meta` (e.g. project, group) is stored in run.json and carried into results.json / summary.csv."""
     zarr = is_zarr(data)
     level = (ZARR_LEVEL if zarr else 0) if level is None else level
     src = open_stack(data, level)
@@ -62,6 +63,7 @@ def segment(data, level=None, bin_factor=None, root=None, log=print):
             "source_level": level, "channels_0based": channels, "method_params": cfg.params, "framework": fwv,
             "config": cfg.path, "seconds": round(time.time() - t0, 1)}
     meta.update(runs.grid_meta(src.shape, used, factors))
+    meta.update({k: v for k, v in (extra_meta or {}).items() if v is not None})
     run = runs.save_run(labels, meta, root, name=name)                 # runs/<sample>/, replaced on re-run
     if os.path.exists(cfg.path):
         cfg.save(event="run", source="headless", n_objects=n, input_shape=list(src.shape), run=os.path.basename(run))

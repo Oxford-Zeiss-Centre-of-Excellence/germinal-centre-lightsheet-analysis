@@ -19,6 +19,7 @@ SUMMARY_COLUMNS = ("sample", "n_gc", "gc_volume_total_mm3", "gc_volume_median_mm
                    "gc_volume_q1_mm3", "gc_volume_q3_mm3", "gc_volume_min_mm3", "gc_volume_max_mm3",
                    "gc_eq_diameter_median_um", "spleen_volume_mm3", "gc_volume_fraction_pct", "gc_per_mm3_spleen",
                    "n_flagged", "flagged_volume_pct", "method", "run")
+GROUP_COLUMNS = ("group", "project")       # only written to summary.csv when some run has them (batch manifests)
 
 
 def spleen_volume_um3(raw_path, labels, meta, log=None):
@@ -60,6 +61,9 @@ def render(run_dir, raw_path, log=None):
         "flagged_volume_pct": 100.0 * sum(float(r["volume_um3"]) for r in flagged) / 1e9 / max(v.sum(), 1e-12),
         "method": meta.get("method", ""), "run": os.path.basename(os.path.abspath(run_dir)),
     }
+    for k in GROUP_COLUMNS:                                         # batch runs: project / group from the manifest
+        if meta.get(k):
+            res[k] = meta[k]
     with open(os.path.join(run_dir, "results.json"), "w") as f:
         json.dump(dict(res, voxel_um_zyx=meta["voxel_um_zyx"], method_params=meta.get("method_params"),
                        source=meta.get("source"), segmented=meta.get("time")), f, indent=1)
@@ -109,9 +113,11 @@ def write_summary(root):
         with open(p) as f:
             rows.append(json.load(f))
     path = os.path.join(root, "summary.csv")
+    extra = tuple(c for c in GROUP_COLUMNS if any(r.get(c) for r in rows))
+    cols = SUMMARY_COLUMNS[:1] + extra[:1] + SUMMARY_COLUMNS[1:] + extra[1:]     # sample, group, ..., run, project
     with open(path, "w", newline="") as f:
         w = csv.writer(f, lineterminator="\n")
-        w.writerow(SUMMARY_COLUMNS)
+        w.writerow(cols)
         for r in rows:
-            w.writerow([("%.6g" % r[c]) if isinstance(r.get(c), float) else r.get(c, "") for c in SUMMARY_COLUMNS])
+            w.writerow([("%.6g" % r[c]) if isinstance(r.get(c), float) else r.get(c, "") for c in cols])
     return path

@@ -9,6 +9,8 @@
     python -m gcseg_headless results [RUN] [--raw DATA]               # results.txt/.json + runs/summary.csv
     python -m gcseg_headless deliver [RUN ...] [--raw DATA]           # runs/delivery/<sample>.zip (all of the above)
     python -m gcseg_headless all DATA [DATA ...]   # segment + objects + ortho + results + montage + fiji + render + zip
+    python -m gcseg_headless to-zarr --input X.tif|<slice folder> [--output X.ome.zarr]
+    python -m gcseg_headless batch projects/<project>.yaml [--only ID ...] [--until convert|segment|qa] [--publish]
 
 RUN defaults to the newest folder in runs/; DATA defaults to the run's own source (headless runs). arivis runs do
 not know their document path: pass --raw (TIFF or OME-Zarr of the same sample). Outputs go into the run folder.
@@ -103,7 +105,19 @@ def cmd_all(a):
         deliver(run, d, log=log)
 
 
+def cmd_batch(a):
+    from .batch import run_batch
+    opts = dict(level=a.level, bin=a.bin, box_um=a.box_um, max_mb=a.max_mb, render_kw=_render_kw(a))
+    return run_batch(a.manifest, only=a.only, until=a.until, force=a.force, do_publish=a.publish, opts=opts, log=log)
+
+
 def main(argv=None):
+    if argv is None:
+        argv = sys.argv[1:]
+    if argv[:1] == ["to-zarr"]:                       # own argparse (also used by tools/tiff_to_zarr.py)
+        from .to_zarr import main as to_zarr_main
+        to_zarr_main(argv[1:])
+        return 0
     ap = argparse.ArgumentParser(prog="gcseg_headless", description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
 
@@ -156,9 +170,22 @@ def main(argv=None):
     p.add_argument("--max-mb", type=float, default=1000.0, help="size budget of fiji_image.tif (default 1000 MB)")
     p.add_argument("--box-um", type=float, default=400.0, help="montage tile box size in um (default 400)")
     p.set_defaults(fn=cmd_all)
+    sub.add_parser("to-zarr", help="convert an ImageJ .tif or a per-(C,Z) OME-TIFF slice folder to OME-Zarr")
+    p = sub.add_parser("batch", help="routine batch from a project manifest (convert, segment, QA, deliver; resumable)")
+    p.add_argument("manifest", help="projects/<project>.yaml")
+    p.add_argument("--only", nargs="+", help="sample ids (e.g. one sample for QA first)")
+    p.add_argument("--until", choices=("convert", "segment", "qa", "deliver"), default="deliver",
+                   help="stop after this step (qa = objects + ortho + results + montage)")
+    p.add_argument("--force", action="store_true", help="re-run samples that already have a delivery zip")
+    p.add_argument("--publish", action="store_true", help="copy delivery zips + summary.csv to the manifest's deliver_to")
+    p.add_argument("--level", type=int, help="OME-Zarr level to analyse (default 1)")
+    p.add_argument("--bin", type=int, help="extra binning (default: YAML)")
+    p.add_argument("--max-mb", type=float, default=1000.0, help="size budget of fiji_image.tif (default 1000 MB)")
+    p.add_argument("--box-um", type=float, default=400.0, help="montage tile box size in um (default 400)")
+    gif_args(p)
+    p.set_defaults(fn=cmd_batch)
     a = ap.parse_args(argv)
-    a.fn(a)
-    return 0
+    return a.fn(a) or 0
 
 
 if __name__ == "__main__":

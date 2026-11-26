@@ -67,7 +67,8 @@ pyvista = "*"
 gcseg = { path = ".", editable = true }
 
 [feature.headless.tasks]
-to-zarr = "python tools/tiff_to_zarr.py"
+to-zarr = "python -m gcseg_headless to-zarr"
+batch = "python -m gcseg_headless batch"
 segment = "python -m gcseg_headless segment"
 ortho = "python -m gcseg_headless ortho"
 objects = "python -m gcseg_headless objects"
