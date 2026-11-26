@@ -1,0 +1,51 @@
+# Datasets & deliveries
+
+One section per dataset, newest first. Readouts requested by the collaborators for every dataset so far:
+**GC count, per-GC volume, and total GC volume relative to spleen volume**. Add a section as soon as a request
+arrives; update the status when delivered.
+
+| Dataset | Samples | Format | Status |
+|---|---|---|---|
+| [MT26 X-31 flu, TATO vs MFAT](#mt26-x-31-flu-tato-vs-mfat) | 10 spleens | per-Z OME-TIFF slices, ~352 GB | requested 26 Nov 2026; processing |
+| [TT26](#tt26) | 7 spleens | ImageJ TIFF | delivered early Nov 2026 |
+
+## MT26 X-31 flu, TATO vs MFAT
+
+| | |
+|---|---|
+| Imaging | 10 spleens, imaged 17-18 Nov 2026 by Luca on the UltraII, 0.63x zoom |
+| Format | per-Z OME-TIFF slices, one folder per spleen, channel files `C00` / `C01`; ~352 GB in total |
+| Voxel (z, y, x) | 2 x 3.776 x 3.776 µm |
+| Channels | 2: `C01` = 568 nm tdTomato (GC), `C00` = 488 nm (reference) |
+| Groups | TATO vs MFAT |
+| Manifest | `projects/MT26_flu.yaml` ([runbook](runbook.md#2-write-the-project-manifest)) |
+| Results to | `gcseg_results/` next to the raw data on the RFS share |
+| Status | requested 26 Nov 2026; processing (conversion + QA of the first sample) |
+
+Notes: the voxel is finer than TT26 (3.776 vs 4.794 µm in XY), so level 1 gives a finer analysis grid and more
+voxels per GC. Check that the size-dependent parameters (in µm) still behave on the first sample.
+
+## TT26
+
+| | |
+|---|---|
+| Samples | M434Cf, M434F, M454D, T1014B, T1014C, T1014F, T944F |
+| Format | one ImageJ ZCYX TIFF per spleen, converted to OME-Zarr |
+| Voxel (z, y, x) | 2 x 4.794 x 4.794 µm (analysis grid, level 1: 4 x 9.59 x 9.59 µm) |
+| Method | `gc_subtraction`, headless, OME-Zarr level 1 |
+| Status | delivered early Nov 2026 (one zip per sample + summary) |
+
+Results (`runs/summary.csv`; volumes in mm³, fraction = total GC volume / spleen volume):
+
+| Sample | GCs | GC volume total (mm³) | Spleen volume (mm³) | GC / spleen (%) | Flagged |
+|---|---:|---:|---:|---:|---:|
+| M434Cf | 389 | 0.216 | 68.45 | 0.32 | 1 |
+| M434F | 591 | 0.394 | 88.16 | 0.45 | 8 |
+| M454D | 447 | 0.755 | 79.65 | 0.95 | 4 |
+| T1014B | 735 | 1.868 | 68.88 | 2.71 | 10 |
+| T1014C | 503 | 0.284 | 58.73 | 0.48 | 3 |
+| T1014F | 723 | 2.407 | 66.17 | 3.64 | 15 |
+| T944F | 797 | 1.835 | 77.54 | 2.37 | 31 |
+
+"Flagged" counts objects whose shape failed the compactness / elongation check (orange in the QA images); they are
+included in the totals and listed in `objects.csv` with their flag.

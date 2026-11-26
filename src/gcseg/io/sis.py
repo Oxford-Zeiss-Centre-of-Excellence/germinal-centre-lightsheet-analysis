@@ -16,7 +16,7 @@ import re
 
 import numpy as np
 
-from .doc import ArivisDocument, _ro
+from .arivis_doc import ArivisDocument, _ro
 
 GZIP_MAGIC = bytes([0x1F, 0x8B, 0x08])
 

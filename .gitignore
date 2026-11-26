@@ -21,3 +21,4 @@ cellpose_*
 __pycache__/
 *.egg-info/
 runs/
+site/

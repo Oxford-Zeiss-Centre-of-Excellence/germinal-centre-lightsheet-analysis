@@ -1,8 +1,9 @@
 # Headless pipeline (OME-Zarr, no GUI)
 
-The `gcseg_headless` front end is the arivis adapter's counterpart without a GUI. Both read the same per-sample YAML,
-call the same `gcseg.runner`, and write the same run folder (`gcseg.runs`). Every renderer works from that folder,
-so a headless run and an arivis run are checked the same way.
+The `gcseg_headless` front end is the production route: no GUI, OME-Zarr (or TIFF) in, run folder out. It reads the
+per-sample YAML edited in GC Studio, calls `gcseg.runner`, and writes the run folder (`gcseg.runs`); every renderer
+works from that folder. (It replaced the arivis Pro front end, now in `archive/arivis/`; old arivis run folders
+still render with `--raw`.)
 
 ```bash
 pixi run to-zarr --input data/M434F.tif            # once: data/M434F/M434F.ome.zarr (4-level pyramid, ~2x smaller)
@@ -14,8 +15,8 @@ pixi run render [runs/<run>] [--raw DATA] [--modes volume,surfaces,surfaces-only
 ```
 
 All tasks run in the `headless` env (Python 3.12: Zarr v3, pyvista/VTK). `ortho` and `render` default to the newest
-run in `runs/` and to that run's own `source`. arivis runs do not know their document path, so give them `--raw`
-(the sample's TIFF or OME-Zarr).
+run in `runs/` and to that run's own `source`. Legacy arivis runs do not know their document path, so give them
+`--raw` (the sample's TIFF or OME-Zarr).
 
 ## Segment
 
@@ -61,8 +62,7 @@ runs/<sample>/        one folder per data id; a re-run replaces it
 ```
 
 Single steps on an existing run folder: `pixi run objects [run]`, `pixi run results [run]`, `pixi run montage [run]`,
-`pixi run fiji [run] [--max-mb 1000]` (arivis runs: `pixi run arivis-objects / arivis-results / arivis-montage /
-arivis-fiji --raw data/<sample>.tif`). The spleen volume in `results.txt` is the method's tissue mask recomputed on
+`pixi run fiji [run] [--max-mb 1000]` (legacy arivis runs: add `--raw data/<sample>.tif`). The spleen volume in `results.txt` is the method's tissue mask recomputed on
 the run's grid (identical to the method's for headless runs).
 In Fiji, open `fiji_image.tif` (File > Open, or as a virtual stack with little memory) and `fiji_labels.tif`; the
 voxel size is set, so measurements are in um.
@@ -84,11 +84,7 @@ pyramid level that matches the label grid, never full resolution.
 
 ## Linux
 
-- pixi resolves the Windows-only arivis wheel (`C:/Program Files/arivis Pro/...`) whenever it checks the lock file,
-  and that fails on Linux. Use the lock as committed: `export PIXI_FROZEN=true` (or `pixi run --frozen ...`).
-- After changing `pixi.toml` on Linux, re-lock with `python tools/lock_without_arivis.py`. It puts a metadata-only
-  stub of the wheel in place while `pixi lock` runs, then restores the Windows path in `pixi.lock`. The Windows
-  entries come out byte-identical.
+- Plain `pixi lock` / `pixi install` work on Linux and Windows since the arivis wheel was removed (Nov 2026).
 - No display needed: VTK falls back to EGL (NVIDIA) when there is no X server. The
   `bad X server connection. DISPLAY=` warning it prints is harmless.
-- The arivis-only tests skip without the arivis wheel. `pixi run test` (py3.8) and `pixi run test-headless` both pass.
+- `pixi run test` (py3.8) and `pixi run test-headless` both pass on Linux.

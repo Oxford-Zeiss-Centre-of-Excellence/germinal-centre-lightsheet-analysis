@@ -1,8 +1,7 @@
 # Method `gc_subtraction`
 
-Code: [`src/gcseg/methods/gc_subtraction.py`](../../src/gcseg/methods/gc_subtraction.py) (shape helpers in
-[`src/gcseg/ops.py`](../../src/gcseg/ops.py): `regrow_cores`, `reshape_noncompact`). Same code in every front end
-(headless, arivis, GC Studio, CLI).
+Code: `src/gcseg/methods/gc_subtraction.py` (shape helpers in `src/gcseg/ops.py`: `regrow_cores`,
+`reshape_noncompact`). Same code in every front end (headless, GC Studio, CLI; formerly arivis).
 
 ## Idea
 
@@ -209,8 +208,8 @@ previous code on both samples and in `tests/lib/test_parallel.py`).
 What changed:
 
 - **Zarr / parallel reads**: OME-Zarr (and memory-mapped TIFF) slabs are read on a thread pool and written straight
-  into preallocated volumes (`runner.segment_binned(parallel_reads=True)`, set by the headless front end). arivis
-  keeps serial reads: its IPC connection is not thread-safe.
+  into preallocated volumes (`runner.segment_binned(parallel_reads=True)`, set by the headless front end). The
+  retired arivis front end kept serial reads: its IPC connection was not thread-safe.
 - **Coarse fields stay coarse**: `ops.local_mean_coarse` bins `vol × w` per z-chunk and returns the coarse field;
   steps 2–5 upsample it per chunk inside fused, threaded passes, so no full-size support/field copies or temporaries
   are made.

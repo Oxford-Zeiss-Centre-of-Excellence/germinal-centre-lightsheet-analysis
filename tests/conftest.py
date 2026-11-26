@@ -6,11 +6,6 @@ import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
-sys.path.insert(0, os.path.join(ROOT, "adapters", "arivis", "scripts"))
-
-
-def pytest_configure(config):
-    config.addinivalue_line("markers", "arivis: needs a running arivis Pro (skipped otherwise)")
 
 
 def make_phantom(shape=(48, 120, 120), voxel_um=(4.0, 9.6, 9.6), seed=0):
@@ -58,6 +53,5 @@ def phantom():
 
 @pytest.fixture(autouse=True)
 def _isolated_run_dir(tmp_path, monkeypatch):
-    """Tests must never write QA runs into the real <repo>/runs folder (bridge.save_run reads this at call time)."""
+    """Tests must never write QA runs into the real <repo>/runs folder (gcseg.runs reads this at call time)."""
     monkeypatch.setenv("GCSEG_RUN_DIR", str(tmp_path / "runs"))
-    monkeypatch.setenv("GCSEG_REGISTRY", str(tmp_path / "registry.yaml"))      # never touch the user's registry
