@@ -14,9 +14,9 @@ pixi run ortho  [runs/<run>] [--raw DATA]
 pixi run render [runs/<run>] [--raw DATA] [--modes volume,surfaces,surfaces-only] [--frames 72] [--fps 15] [--size 600x900]
 ```
 
-All tasks run in the `headless` env (Python 3.12: Zarr v3, pyvista/VTK). `ortho` and `render` default to the newest
-run in `runs/` and to that run's own `source`. Legacy arivis runs do not know their document path, so give them
-`--raw` (the sample's TIFF or OME-Zarr).
+All tasks run in the `default` env (Python 3.12: Zarr v3, pyvista/VTK); `-e headless` is the same without Qt.
+`ortho` and `render` default to the newest run in `runs/` and to that run's own `source`. Legacy arivis runs do not
+know their document path, so give them `--raw` (the sample's TIFF or OME-Zarr).
 
 ## Segment
 
@@ -87,4 +87,4 @@ pyramid level that matches the label grid, never full resolution.
 - Plain `pixi lock` / `pixi install` work on Linux and Windows since the arivis wheel was removed (Nov 2026).
 - No display needed: VTK falls back to EGL (NVIDIA) when there is no X server. The
   `bad X server connection. DISPLAY=` warning it prints is harmless.
-- `pixi run test` (py3.8) and `pixi run test-headless` both pass on Linux.
+- `pixi run test` and `pixi run test-headless` both pass on Linux.

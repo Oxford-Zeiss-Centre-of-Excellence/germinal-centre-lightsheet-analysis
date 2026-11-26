@@ -16,11 +16,9 @@
 4. **Fiji plugin / Fiji-side QA**: today Fiji gets subsampled TIFFs + ROI zips; a plugin could open a delivery
    folder in one step.
 5. **CI**: run `pixi run test` and `test-headless` on push; add `docs-build` so the site stays strict-clean.
-6. **Python floor.** The `default` env is still Python 3.8 only because arivis needed it. Moving it (and GC Studio)
-   to 3.12 would allow one env for everything; the library's 3.8 compatibility rule could then go.
-7. **Methods.** A second method (e.g. a trained CNN on kirpc602's GPUs, using the delivered labels as a starting
+6. **Methods.** A second method (e.g. a trained CNN on kirpc602's GPUs, using the delivered labels as a starting
    point for annotation) would exercise the registry and the marketplace below.
-8. **License**: still a TODO in `pyproject.toml`; needed before any public catalogue.
+7. **License**: still a TODO in `pyproject.toml`; needed before any public catalogue.
 
 ## Method/plugin marketplace (planned, JS)
 

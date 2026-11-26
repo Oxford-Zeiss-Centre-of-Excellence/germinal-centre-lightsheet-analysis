@@ -21,8 +21,8 @@ crop preview --> GC Studio ----+     (pure functions)           +--> ortho, mont
 
 | Part | Package | Runs on | Use |
 |---|---|---|---|
-| **library** | `gcseg` | Python >= 3.8 | methods (`gcseg.methods`), slab-wise runner, run-folder format (`gcseg.runs`), QA renderers (`gcseg.render`), delivery zips (`gcseg.deliver`) |
-| **headless** | `gcseg_headless` | Linux / Windows, no GUI (`headless` env, Python 3.12) | **production route**: OME-Zarr in, run folder + renderings + delivery out ([Headless pipeline](headless.md)) |
+| **library** | `gcseg` | Python >= 3.12 | methods (`gcseg.methods`), slab-wise runner, run-folder format (`gcseg.runs`), QA renderers (`gcseg.render`), delivery zips (`gcseg.deliver`) |
+| **headless** | `gcseg_headless` | Linux / Windows, no GUI (`default` or `headless` env, Python 3.12) | **production route**: OME-Zarr in, run folder + renderings + delivery out ([Headless pipeline](headless.md)) |
 | **GC Studio** | `gcseg_studio` | desktop, PyQt5 (`default` env) | tune one sample's parameters on a live crop preview; auto-saves `<sample>.gcseg.yaml` |
 | **CLI** | `gcseg.cli` | anywhere | `pixi run gcseg list`, quick full-resolution masks for Fiji |
 
