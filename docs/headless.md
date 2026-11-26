@@ -37,7 +37,7 @@ run in `runs/` and to that run's own `source`. arivis runs do not know their doc
 ```
 runs/summary.csv      one row per sample (from each run's results.json)
 runs/delivery/<sample>.zip   for collaborators: README.txt, results.txt/.json, objects.csv, ortho PNGs, GIFs,
-                      montage/, fiji_image.tif + fiji_labels.tif, all_samples_summary.csv (`pixi run deliver [runs...]`)
+                      montage/, fiji_image.tif + fiji_labels.tif + fiji_roi.zip, all_samples_summary.csv (`pixi run deliver [runs...]`)
 runs/<sample>/        one folder per data id; a re-run replaces it
   labels.tif          labels on the analysis grid (uint16, zlib)
   run.json            method, n_objects, geometry (voxel, bin factors, input bounds), params, source, source_level
@@ -53,6 +53,8 @@ runs/<sample>/        one folder per data id; a re-run replaces it
   fiji_image.tif      subsampled ImageJ hyperstack (Z C Y X: GC, reference; composite; calibrated in um; <= ~1 GB)
   fiji_labels.tif     the labels on the same subsampled grid (block-centre samples; ids kept) - for viewing; report
                       volumes from labels.tif / objects.csv
+  fiji_roi.zip        ROI Manager outlines on fiji_image.tif: one sub-pixel polygon per GC per z-slice, named
+                      GC<id>-z<slice> (extra pieces on a slice: b, c, ...), set to that slice; cyan ok, orange flagged
   volume.gif          rotating volume rendering of the GC channel
   surfaces.gif        each connected component as its own coloured surface, inside the (dimmer) volume rendering
   surfaces-only.gif   (--modes surfaces-only) the surfaces alone

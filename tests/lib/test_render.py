@@ -56,7 +56,7 @@ def test_objects_csv_fiji_tiffs_and_montage(phantom, tmp_path):
     assert len(rows) == 3 and {r["flag"] for r in rows} <= {"ok", "non-compact", "elongated"}
     vol = sum(float(r["volume_um3"]) for r in rows)
     assert abs(vol - (phantom[2].sum() * 4.0 * 9.6 * 9.6)) < 1.0
-    p_img, p_lab = fiji.render(run, raw, max_mb=0.2)
+    p_img, p_lab, p_roi = fiji.render(run, raw, max_mb=0.2)
     with tifffile.TiffFile(p_img) as tf:
         assert tf.series[0].axes == "ZCYX" and tf.imagej_metadata["unit"] == "um"
         img = tf.asarray()
@@ -125,3 +125,28 @@ def test_delivery_zip_has_everything(phantom, tmp_path):
               "volume.gif", "surfaces.gif", "fiji_image.tif", "fiji_labels.tif", "montage/montage_001.png"):
         assert "S/" + f in names, f
     assert "all_samples_summary.csv" in names and z.testzip() is None
+
+
+def test_imagej_roi_bytes_follow_roidecoder_layout(tmp_path):
+    """Fields at ImageJ RoiDecoder offsets (checked against the reference reader `roifile` during development)."""
+    import struct
+    import zipfile
+    from gcseg.render.fiji import write_rois
+    from gcseg.render.imagej_roi import encode_polygon
+    b = encode_polygon([10.5, 20.5, 20.5], [5.5, 5.5, 15.5], "GC0007-z003", z=3, stroke_argb=0xFF00E5FF)
+    assert b[:4] == b"Iout" and struct.unpack(">h", b[4:6])[0] >= 222 and b[6] == 0          # polygon
+    top, left, bottom, right, n = struct.unpack(">4hH", b[8:18])
+    assert (top, left, bottom, right, n) == (5, 10, 16, 21, 3)
+    assert struct.unpack(">H", b[50:52])[0] & 128                                              # sub-pixel
+    xf = struct.unpack(">3f", b[64 + 12:64 + 24])
+    assert xf == (10.5, 20.5, 20.5)
+    h2 = struct.unpack(">i", b[60:64])[0]
+    c, z, t, name_off, name_len = struct.unpack(">5i", b[h2 + 4:h2 + 24])
+    assert (c, z, t) == (0, 3, 0) and b[name_off:name_off + 2 * name_len].decode("utf-16-be") == "GC0007-z003"
+    lab = np.zeros((3, 20, 20), np.uint16)
+    lab[1, 4:9, 4:9] = 5
+    lab[1, 12:15, 12:15] = 5                                                     # second piece on the same slice
+    lab[2, 4:9, 4:9] = 5
+    path, n_roi, n_obj = write_rois(lab, str(tmp_path / "r.zip"))
+    assert n_obj == 1 and sorted(zipfile.ZipFile(path).namelist()) == ["GC0005-z002.roi", "GC0005-z002b.roi",
+                                                                      "GC0005-z003.roi"]

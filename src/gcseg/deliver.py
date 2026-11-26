@@ -5,7 +5,7 @@
         <sample>/results.txt, results.json, objects.csv
         <sample>/ortho_green.png, ortho_labels.png, volume.gif, surfaces.gif
         <sample>/montage/montage_NNN.png
-        <sample>/fiji_image.tif, fiji_labels.tif
+        <sample>/fiji_image.tif, fiji_labels.tif, fiji_roi.zip
         all_samples_summary.csv        one row per sample (<runs>/summary.csv)
 
 Missing parts are rendered first (objects, results, ortho, montage, fiji; they need the raw data, by default the run's
@@ -34,6 +34,10 @@ fiji_labels.tif              the GC labels on the same grid (each GC its own val
                              In Fiji: open both, Image > Color > Merge Channels or use the labels as an overlay;
                              the voxel size is set, so measurements are in um. Report volumes from objects.csv /
                              results.txt (full analysis grid), not from the down-sampled labels.
+fiji_roi.zip                 ROI Manager outlines on fiji_image.tif: one ROI per GC per z-slice, named
+                             GC<id>-z<slice> (id as in objects.csv; a 2nd/3rd piece of the same GC on a slice gets
+                             b, c, ...; cyan ok, orange flagged). Open fiji_image.tif,
+                             then drag fiji_roi.zip onto Fiji (or ROI Manager > More > Open); tick "Show All".
 ../all_samples_summary.csv   the results of every sample delivered from the same run directory, one row each
 """
 
@@ -49,7 +53,7 @@ def _ensure(run_dir, raw, log):
         ortho.render(run_dir, raw, log=log)
     if not glob.glob(os.path.join(run_dir, "montage", "montage_*.png")):
         montage.render(run_dir, raw, log=log)
-    if not have("fiji_image.tif", "fiji_labels.tif"):
+    if not have("fiji_image.tif", "fiji_labels.tif", "fiji_roi.zip"):
         fiji.render(run_dir, raw, log=log)
     if not have("volume.gif", "surfaces.gif"):
         try:
@@ -79,7 +83,7 @@ def deliver(run_dir, raw=None, out_dir=None, log=None):
         xres = tf.pages[0].tags["XResolution"].value
     vxy = xres[1] / float(xres[0])
     files = ["results.txt", "results.json", "objects.csv", "ortho_green.png", "ortho_labels.png", "volume.gif",
-             "surfaces.gif", "fiji_image.tif", "fiji_labels.tif"]
+             "surfaces.gif", "fiji_image.tif", "fiji_labels.tif", "fiji_roi.zip"]
     files = [f for f in files if os.path.exists(os.path.join(run_dir, f))]
     files += sorted(os.path.relpath(p, run_dir) for p in glob.glob(os.path.join(run_dir, "montage", "montage_*.png")))
     tmp = path + ".part"

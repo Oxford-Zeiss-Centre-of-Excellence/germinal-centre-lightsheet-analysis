@@ -185,7 +185,10 @@ the removed volume was the ribbons, not real GCs.
 
 - A few very small GCs (< ~50 µm across) that are part of a non-compact object can be lost in step 8.
 - A few bead-sized objects can remain along a bright tissue rim.
-- Faint GCs in dark follicles may need a slightly lower seed.
+- Faint GCs in dark follicles may need a lower seed: some real GCs only reach z ≈ 3–4 and are never seeded at 5.
+  With steps 7–8 guarding against plateau artefacts, M434F and T1014F use `seed: 4` in their `.gcseg.yaml`
+  (M434F 416 → 591 GCs, 0.38 → 0.45% of spleen; T1014F 605 → 723 GCs, 3.54 → 3.64%). The count is more
+  sensitive to the seed than the total volume: the extra GCs are mostly small and dim.
 - Smooth fields in steps 2–5 are computed on a coarse grid and upsampled by block replication, which leaves small
   steps near the tissue edge; a trilinear upsampling is a possible improvement (not yet applied).
 

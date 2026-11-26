@@ -40,7 +40,7 @@ pixi run headless data/M434F/M434F.ome.zarr data/T1014F/T1014F.ome.zarr   # segm
 Each sample gives one run folder named by its data id, `runs/<sample>/` (a re-run replaces it), which holds
 `labels.tif`, `run.json`, **`results.txt`** (number of GCs, GC volumes, spleen volume, GC volume / spleen volume),
 `objects.csv` (volume, position and shape flag per GC), `montage/` (10 x 10 tiles, one GC each), `fiji_image.tif` +
-`fiji_labels.tif` (subsampled, calibrated, for Fiji), `ortho_green.png`, `ortho_labels.png`, `volume.gif` and
+`fiji_labels.tif` + `fiji_roi.zip` (subsampled, calibrated, for Fiji; ROI Manager outlines per GC and slice), `ortho_green.png`, `ortho_labels.png`, `volume.gif` and
 `surfaces.gif`; `runs/summary.csv` has one row per sample, and `runs/delivery/<sample>.zip` packs all of it (plus a README) for
 collaborators. The steps are also separate tasks: `segment`, `ortho`,
 `objects`, `results`, `montage`, `fiji`, `render`, `deliver`. With no run folder given, they use the newest one.

@@ -1,4 +1,5 @@
-"""Subsampled, calibrated 3D TIFFs of a run for Fiji: fiji_image.tif (GC + reference, composite) + fiji_labels.tif.
+"""Subsampled, calibrated 3D TIFFs of a run for Fiji: fiji_image.tif (GC + reference, composite) + fiji_labels.tif,
+plus fiji_roi.zip (ROI Manager: one outline per GC per z-slice, named GC<id>-z<slice>, on the fiji_image.tif grid).
 
 Reads only the run folder and the raw data it points to. The subsampling factor per axis is chosen so the image file
 stays under `max_mb`, with output voxels as close to isotropic as integer factors allow. Image
@@ -40,8 +41,34 @@ def _label_lut(seed=7):
     return lut
 
 
+OK_ARGB, FLAG_ARGB = 0xFF00E5FF, 0xFFFF9600            # cyan ok / orange flagged, as in ortho_labels + montage
+
+
+def write_rois(lab, path, flagged=()):
+    """fiji_roi.zip: for every label in `lab` (Z, Y, X) and every z-slice it occupies, one sub-pixel polygon per
+    connected piece (holes filled), named GC<id>-z<slice>[b, c, ...], positioned on that slice for all channels.
+    Returns (path, number of ROIs, number of labels with ROIs)."""
+    from scipy import ndimage as ndi
+    from .imagej_roi import encode_polygon, outlines_2d, write_zip
+    flagged = set(int(i) for i in flagged)
+    rois, n_obj = [], 0
+    for i, sl in enumerate(ndi.find_objects(lab), 1):
+        if sl is None:
+            continue
+        n_obj += 1
+        col = FLAG_ARGB if i in flagged else OK_ARGB
+        for z in range(sl[0].start, sl[0].stop):
+            m = lab[z, sl[1], sl[2]] == i
+            for k, (xs, ys) in enumerate(outlines_2d(m)):
+                name = "GC%04d-z%03d%s" % (i, z + 1, "" if k == 0 else chr(ord("a") + min(k, 25)))
+                rois.append((name, encode_polygon(xs + sl[2].start, ys + sl[1].start, name, z=z + 1, c=0, t=0,
+                                                  stroke_argb=col)))
+    write_zip(path, rois)
+    return path, len(rois), n_obj
+
+
 def render(run_dir, raw_path, out_dir=None, max_mb=1000.0, log=None):
-    """Write fiji_image.tif + fiji_labels.tif into the run folder; returns their paths."""
+    """Write fiji_image.tif + fiji_labels.tif + fiji_roi.zip into the run folder; returns their paths."""
     import tifffile
     from .. import runs
     from .grid import raw_on_grid
@@ -79,8 +106,13 @@ def render(run_dir, raw_path, out_dir=None, max_mb=1000.0, log=None):
                          metadata={"axes": "ZYX", "spacing": out_vox[0], "unit": "um", "LUTs": [_label_lut()]})
     else:
         tifffile.imwrite(p_lab, lab)
+    from .ortho import _flagged_ids
+    p_roi, n_roi, n_obj = write_rois(lab, os.path.join(out_dir, "fiji_roi.zip"),
+                                     _flagged_ids(run_dir, labels, vox, meta))
     if log:
         log("wrote %s + %s: %s grid, factors %s, voxel %.2f x %.2f x %.2f um, %.0f + %.0f MB"
             % (p_img, os.path.basename(p_lab), "x".join(map(str, lab.shape)), f, out_vox[0], out_vox[1], out_vox[2],
                os.path.getsize(p_img) / 1e6, os.path.getsize(p_lab) / 1e6))
-    return p_img, p_lab
+        log("wrote %s: %d ROIs for %d of %d GCs (GCs smaller than one subsampled voxel have none)"
+            % (p_roi, n_roi, n_obj, int(meta["n_objects"])))
+    return p_img, p_lab, p_roi
