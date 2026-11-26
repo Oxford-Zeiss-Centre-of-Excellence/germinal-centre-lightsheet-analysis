@@ -10,7 +10,7 @@ import os
 
 import numpy as np
 
-from .ortho import FLAG_RGB, OK_RGB, _flagged_ids, tissue_contrast
+from .ortho import FLAG_RGB, GREEN_MAX, OK_RGB, _flagged_ids, display_contrast
 
 
 def pick_planes(labels, n):
@@ -27,7 +27,7 @@ def plane_rgb(img, lab, flagged, outlines=True):
     """RGB float image of one plane: green GC channel, plus the inner edge of every object in that plane."""
     from skimage.segmentation import find_boundaries
     rgb = np.zeros(img.shape + (3,), np.float32)
-    rgb[..., 1] = tissue_contrast(img)
+    rgb[..., 1] = display_contrast(img, "slice") * GREEN_MAX
     if outlines and lab.any():
         edge = find_boundaries(lab, mode="inner")
         fl = edge & np.isin(lab, list(flagged)) if flagged else np.zeros_like(edge)

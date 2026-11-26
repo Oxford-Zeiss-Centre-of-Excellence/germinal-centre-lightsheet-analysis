@@ -35,6 +35,27 @@ def tissue_contrast(a, lo=20.0, hi=99.9, gamma=1.4):
     return np.clip((a - l) / max(h - l, 1e-6), 0, 1) ** gamma
 
 
+DISPLAY = {"slice": (None, 99.8, 0.6),      # (black: None = median outside the tissue | tissue percentile, white, gamma)
+           "mip": (10.0, 99.8, 0.8)}       # MIP: autofluorescence summed over depth lifts the tissue -> black at p10
+GREEN_MAX = 0.85                            # leave headroom so cyan / orange outlines stay visible on bright GCs
+
+
+def display_contrast(a, mode="slice"):
+    """0..1 display of one plane or a MIP, tissue visible and GCs bright. Tissue = Otsu on log intensity (separates the
+    dark surround from tissue, not GCs from tissue); white at a high tissue percentile, gamma < 1 lifts dim tissue."""
+    from skimage.filters import threshold_otsu
+    a = a.astype(np.float32)
+    la = np.log1p(np.maximum(a, 0))
+    t = threshold_otsu(la) if la.max() > la.min() else la.max()
+    fg, bg = a[la > t], a[la <= t]
+    if not fg.size:
+        return norm(a)
+    lo_p, hi_p, gamma = DISPLAY[mode]
+    lo = float(np.median(bg)) if (lo_p is None and bg.size) else float(np.percentile(fg, lo_p or 0))
+    hi = float(np.percentile(fg, hi_p))
+    return np.clip((a - lo) / max(hi - lo, 1e-6), 0, 1) ** gamma
+
+
 def label_colors(n, seed=1):
     """n+1 RGB colours in 0..1 (row 0 = background). Hues skip green so outlines stand out on the green channel."""
     import colorsys
@@ -97,7 +118,7 @@ def compose(vol, labels, voxel_um, outlines=True, flagged=()):
 
     def panel(img, edges):
         rgb = np.zeros(img.shape + (3,), np.float32)
-        rgb[..., 1] = tissue_contrast(img)
+        rgb[..., 1] = display_contrast(img, "mip") * GREEN_MAX
         if edges is not None:
             ok, fl = edges
             rgb[ok] = OK_RGB
