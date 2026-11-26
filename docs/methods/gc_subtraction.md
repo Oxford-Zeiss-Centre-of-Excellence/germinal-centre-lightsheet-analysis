@@ -222,6 +222,6 @@ steps 6–8 ~70 s.
 
 **GPU (next).** The CPU path is complete; `gaussian_filter_p` and the surface erosion already run on CUDA when cupy is
 present. The next GPU candidates are the full-volume `ndi.label` calls (tissue mask, hysteresis) and the distance
-transforms (`cupyx.scipy.ndimage` has `label` and `distance_transform_edt`). The headless env (Python 3.12) has no
-cupy yet; it needs a `headless-gpu` feature with cupy 13. Not done yet: on 2026-10-17 both available GPU machines
+transforms (`cupyx.scipy.ndimage` has `label` and `distance_transform_edt`). The `gpu` env (Python 3.12, cupy 13)
+includes the headless pipeline (`pixi run -e gpu headless ...`). Not done yet: on 2026-10-17 both available GPU machines
 (this workstation and kirpc602) reported an NVIDIA driver/library version mismatch and need a reboot.

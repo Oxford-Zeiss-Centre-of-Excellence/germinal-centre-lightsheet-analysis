@@ -3,19 +3,20 @@ name = "gcseg"
 channels = ["conda-forge"]
 platforms = ["win-64", "linux-64"]
 
-# default env: library, offline tests, GC Studio (PyQt5). Python 3.8 is historical (the retired arivis Pro 4.4
-# interpreter, see archive/arivis); the library stays 3.8-compatible.
+# Python 3.12 everywhere. The retired arivis Pro 4.4 front end needed 3.8; its frozen env is archive/arivis/env/.
+# Base deps: library, CLI, tests. All non-docs envs share one solve group, so `default`, `headless` and `gpu`
+# resolve to the same versions of the packages they have in common.
 [dependencies]
-python = "3.8.*"
-numpy = "<1.25"
-scipy = "1.10.*"
-scikit-image = "0.21.*"
+python = "3.12.*"
+numpy = ">=1.26"
+scipy = "*"
+scikit-image = "*"
 tifffile = "*"
 matplotlib-base = "*"
+pillow = "*"
+pyyaml = "*"
 pytest = "*"
 pip = "*"
-pyqt = "5.15.*"
-pyyaml = "*"
 
 [pypi-dependencies]
 gcseg = { path = ".", editable = true }
@@ -24,29 +25,21 @@ gcseg = { path = ".", editable = true }
 test = "python -m pytest -q tests"
 gcseg = "python -m gcseg"
 preview = "python -m gcseg run --bin 4 --no-fullres --tag preview"
-gc-studio = "python -m gcseg_studio"
 # read-only inspector for legacy arivis .sis documents (gcseg.io.arivis_doc)
 sis-inspect = "python -m gcseg.io.arivis_doc"
 
-# ---- headless env: OME-Zarr pipeline + 3D rendering, no GUI (Linux or Windows); the production route.
-# Zarr v3 needs Python >=3.11; gcseg itself stays py3.8-compatible.
+# ---- GC Studio (PyQt5)
+[feature.studio.dependencies]
+pyqt = "5.15.*"
+
+[feature.studio.tasks]
+gc-studio = "python -m gcseg_studio"
+
+# ---- headless: OME-Zarr pipeline + 3D rendering (Zarr v3 needs Python >=3.11); the production route.
 [feature.headless.dependencies]
-python = "3.12.*"
-numpy = ">=1.26"
-scipy = "*"
-scikit-image = "*"
-tifffile = "*"
 zarr = ">=3.0"
 numcodecs = "*"
-matplotlib-base = "*"
-pillow = "*"
-pyyaml = "*"
-pytest = "*"
-pip = "*"
 pyvista = "*"
-
-[feature.headless.pypi-dependencies]
-gcseg = { path = ".", editable = true }
 
 [feature.headless.tasks]
 to-zarr = "python -m gcseg_headless to-zarr"
@@ -62,9 +55,9 @@ render = "python -m gcseg_headless render"
 headless = "python -m gcseg_headless all"
 test-headless = "python -m pytest -q tests/lib tests/headless"
 
-# ---- optional NVIDIA GPU acceleration for the default env (same Python 3.8 + cupy 12, the last line supporting 3.8).
+# ---- optional NVIDIA GPU acceleration (cupy 13 on Python 3.12)
 [feature.gpu.dependencies]
-cupy = "12.*"
+cupy = "13.*"
 cuda-version = "12.*"
 
 # ---- docs site: mkdocs-material (pixi run -e docs docs-serve / docs-build)
@@ -78,7 +71,9 @@ docs-serve = { cmd = "mkdocs serve", env = { NO_MKDOCS_2_WARNING = "1" } }
 docs-build = { cmd = "mkdocs build --strict", env = { NO_MKDOCS_2_WARNING = "1" } }
 
 [environments]
-headless = { features = ["headless"], no-default-feature = true }
+# everything: library, CLI, GC Studio, headless pipeline, all tests
+default = { features = ["studio", "headless"], solve-group = "main" }
+# servers without a display: no Qt, same versions as default
+headless = { features = ["headless"], solve-group = "main" }
+gpu = { features = ["studio", "headless", "gpu"], solve-group = "main" }
 docs = { features = ["docs"], no-default-feature = true }
-gpu = { features = ["gpu"], solve-group = "default" }
-default = { solve-group = "default" }

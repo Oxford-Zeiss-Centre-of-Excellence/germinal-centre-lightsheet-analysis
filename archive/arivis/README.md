@@ -42,6 +42,21 @@ Open when retired: (1) arivis-side `Open_GC_Studio` flow live test; (2) node-sid
 `ctx.get_scaled_input`; (3) zarr->sis writer + CI, then a Fiji plugin; (4) mesh export; (5) confirm objects from a
 SCALED Input ROI land in full-resolution space. Qt pitfalls: `docs/arivis_gotchas.md` sections 15-16.
 
+## Environment
+
+`env/pixi.toml` and `env/pixi.lock` are the manifest and lock file from `arivis-final`, unchanged: the frozen
+Python 3.8 env (numpy 1.24, scipy 1.10, scikit-image 0.21, PyQt5, cupy 12, plus the Windows-only arivis wheel)
+that arivis Pro 4.4's External Python Interpreter needs. The main tree has since moved to Python 3.12.
+
+The archived code runs against the library **as of the tag**, not the current `src/gcseg/`; it is not meant to (and
+will not) import the current library. To use it, check the tag out in its own worktree, where the same manifest and
+lock are at the root, and follow the docs there (`docs/arivis_pixi_setup.md`):
+
+```bash
+git worktree add ../gcseg-arivis arivis-final
+cd ../gcseg-arivis && pixi install   # Windows with arivis Pro 4.4 installed
+```
+
 ## Resurrect
 
 Everything worked at the annotated tag `arivis-final` (commit 122ecf5):

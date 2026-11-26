@@ -31,7 +31,6 @@ Then:
 3. `pixi run gcseg run --input ... --method my_method --param threshold=0.4` for CLI use.
 
 Rules of thumb
-- Python >= 3.8 syntax (the default env is still 3.8): no `X | Y` types, no `match`, no `list[int]`.
 - Numeric `Param`s need `min`/`max`; floats stay floats (int bounds give int spin boxes).
 - Binning / slab size / channel plumbing belong to the framework, not the method.
 - Methods that need whole-volume context at full resolution (no binning) can set `bin_xy=bin_z=1`

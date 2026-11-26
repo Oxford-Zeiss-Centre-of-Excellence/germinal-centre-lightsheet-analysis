@@ -62,23 +62,23 @@ pixi run gc-studio data/X.tif --calibration 2.0 4.794 4.794   # set the voxel si
 
 | Task | Env | What |
 |---|---|---|
-| `test` / `test-headless` | default / headless | offline tests (py3.8 library + Studio / zarr + rendering) |
-| `to-zarr`, `segment`, `ortho`, `render`, `headless` | headless | the headless pipeline ([docs/headless.md](docs/headless.md)) |
+| `test` / `test-headless` | default (any) | all offline tests / library + headless only |
+| `to-zarr`, `segment`, `ortho`, `render`, `headless` | default or headless | the headless pipeline ([docs/headless.md](docs/headless.md)) |
 | `gc-studio` | default | parameter tuning GUI |
 | `gcseg list`, `gcseg run`, `preview` | default | method listing; CLI masks for Fiji |
 | `sis-inspect` | default | read-only inspector for legacy arivis `.sis` documents |
 
 | Env | Python | Purpose |
 |---|---|---|
-| `default` | 3.8 | library, tests, GC Studio (3.8 is historical: the former arivis interpreter) |
-| `gpu` | 3.8 | `default` + cupy 12 (optional) |
-| `headless` | 3.12 | OME-Zarr v3, pyvista/VTK rendering; the production pipeline |
+| `default` | 3.12 | library, tests, GC Studio, headless pipeline (OME-Zarr v3, pyvista/VTK) |
+| `headless` | 3.12 | `default` without Qt/GC Studio, for servers; same solve group, so same versions |
+| `gpu` | 3.12 | `default` + cupy 13 (optional) |
 | `docs` | 3.12 | mkdocs-material: `docs-serve`, `docs-build` |
 
 ## Repository layout
 
 ```
-src/gcseg/                library: no front-end imports, Python >= 3.8
+src/gcseg/                library: no front-end imports, Python >= 3.12
   methods/                one module per segmentation method (gc_subtraction)
   runner.py               slab-wise read -> bin -> method -> upsampled labels (every front end)
   runs.py                 run folder format (labels.tif + run.json), written by every front end

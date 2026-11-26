@@ -1,7 +1,8 @@
 # arivis Pro front end (archived)
 
 From October to November 2026 `gcseg` also ran inside **arivis Pro 4.4** as a Python Segmenter operation in an
-arivis analysis pipeline (Windows, the pixi `default` env as arivis's External Python Interpreter, Python 3.8).
+arivis analysis pipeline (Windows, the pixi `default` env as arivis's External Python Interpreter, Python 3.8;
+that frozen env is kept in `archive/arivis/env/`, the main tree is now Python 3.12).
 It was retired in November 2026 in favour of the headless OME-Zarr pipeline on Linux.
 
 - Code, docs and tests: `archive/arivis/` in the repository (with its own README: file map, status, how to revive).
