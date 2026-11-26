@@ -90,8 +90,9 @@ class SliceFolderSource(object):
     def read(self, z0, z1, c):
         out = np.empty((z1 - z0,) + self.shape[2:], np.uint16)
 
-        def one(i):
-            out[i] = tifffile.imread(self.files[c][z0 + i])
+        def one(i):                     # is_ome=False: each slice's OME-XML describes the WHOLE multi-file
+            with tifffile.TiffFile(self.files[c][z0 + i], is_ome=False) as tf:   # series; read only this plane
+                out[i] = tf.pages[0].asarray()
         list(self.pool.map(one, range(z1 - z0)))
         return out
 
