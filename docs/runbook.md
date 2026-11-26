@@ -12,16 +12,20 @@ request email -> project manifest -> QA one sample -> full batch -> copy results
 |---|---|
 | Compute | `kirpc602` (`ssh kirpc602`; 2x RTX A4500; ~94 GB peak RAM per sample at level 1, so one sample at a time) |
 | Repository | `~/Projects/Arivis-Germinal-Centre` on kirpc602 |
-| Converted data (OME-Zarr + YAML) | `/mnt/Data/kko/gcseg/<PROJECT>/` |
+| Converted data (OME-Zarr + YAML) | `/mnt/Data/kko/gcseg/data/<PROJECT>/` (HDD RAID, ZFS) |
 | Collaborator share | RFS mounted at `~/mnt/RFS/<share>` (raw data in, results out) |
-| Run folders | `runs/<PROJECT>/` in the repository (gitignored) |
+| Run folders, summary, zips | `/mnt/Data/kko/gcseg/runs/<PROJECT>/` |
+| Logs | `/mnt/Data/kko/gcseg/logs/` |
 
 ```bash
 ssh kirpc602
 cd ~/Projects/Arivis-Germinal-Centre
 export PIXI_FROZEN=true
-git pull
+git pull     # or, until the branch is pushed, from the workstation:
+             # rsync -a --exclude /data/ --exclude /runs/ --exclude .pixi/ ./ kirpc602:Projects/Arivis-Germinal-Centre/
 ```
+
+RFS must be mounted on kirpc602 at `~/mnt/RFS` (needs your password; see your mount guide).
 
 ## 1. Read the request
 
@@ -36,9 +40,8 @@ One YAML per project in `projects/<PROJECT>.yaml`. Example (MT26 X-31 flu):
 ```yaml
 project: MT26_flu
 source_root: "/home/kko/mnt/RFS/Mitochondrial fusion/MT26/TATO vs MFAT X-31 lightsheet/RM"
-source_format: slice_folder        # per-Z OME-TIFF slices, C00/C01 files (or: tif = one ImageJ ZCYX tif)
-data_root: /mnt/Data/kko/gcseg/MT26_flu     # OME-Zarr + <sample>.gcseg.yaml written here
-runs_root: runs/MT26_flu                    # run folders, summary.csv, delivery/
+data_root: /mnt/Data/kko/gcseg/data/MT26_flu   # OME-Zarr + <sample>.gcseg.yaml written here
+runs_root: /mnt/Data/kko/gcseg/runs/MT26_flu   # run folders, summary.csv, delivery/, batch_status.csv
 deliver_to: "/home/kko/mnt/RFS/Mitochondrial fusion/MT26/TATO vs MFAT X-31 lightsheet/gcseg_results"
 channels: {gc: 2, ref: 1}                   # 1-based; C01 = 568 tdTomato GC, C00 = 488 reference
 params: {seed: 4.0}                          # defaults for new sample YAMLs
@@ -49,40 +52,47 @@ samples:
 | Key | Meaning |
 |---|---|
 | `source_root` | folder on the mounted share that holds one entry per sample |
-| `source_format` | `slice_folder`: one folder of per-Z OME-TIFFs per sample, channels as `C00` / `C01` files; `tif`: one ImageJ ZCYX TIFF per sample |
 | `data_root` | local fast disk for the converted OME-Zarr and the per-sample YAML (never on RFS) |
 | `runs_root` | run folders, `summary.csv`, `delivery/` |
 | `deliver_to` | RFS folder the delivery zips and `summary.csv` are copied to |
 | `channels` | 1-based roles: `gc` = GC reporter, `ref` = reference / autofluorescence channel |
 | `params` | method parameters written into each **new** sample YAML; an existing YAML (tuned in GC Studio) wins |
-| `samples` | `id` (data id; names the run folder and zip), `group` (experimental group, carried into the summary), `source` (entry under `source_root`) |
+| `samples` | `id` (data id; names the run folder and zip), `group` (experimental group, carried into the summary), `source` (entry under `source_root`: a folder of per-(C,Z) OME-TIFF slices or one ImageJ ZCYX `.tif`, detected automatically), optional `calibration_um: [z, y, x]` to override wrong file metadata |
+
+Relative paths are relative to the repository. Generate the `samples` list from the folder names with a shell loop rather than typing it (see `projects/MT26_flu.yaml`).
 
 Check the channel order on one sample before the batch: the GC channel should show compact bright blobs inside
 follicles, the reference channel should be dark there.
 
 ## 3. Run
 
-!!! note "Being implemented"
-    The `batch` task (convert + segment + render + deliver from a manifest) is being added to the `headless` env.
-    Until it lands, run the single steps below per sample.
-
 ```bash
-pixi run -e headless batch projects/<PROJECT>.yaml                 # all samples
+L=/mnt/Data/kko/gcseg/logs; mkdir -p $L
+# QA first: one sample per acquisition day / setting, stop after ortho + results + montage
+nohup pixi run -e headless batch projects/<PROJECT>.yaml --only <ID1> <ID2> --until qa > $L/<PROJECT>_qa.log 2>&1 &
+# meanwhile convert the rest (I/O bound: ~50 MB/s from RFS); use disjoint --only lists for parallel jobs
+nohup pixi run -e headless batch projects/<PROJECT>.yaml --only <ID3> ... --until convert > $L/<PROJECT>_convert.log 2>&1 &
+# after QA: everything (finished conversions and delivered samples are skipped), then copy to RFS
+nohup pixi run -e headless batch projects/<PROJECT>.yaml --publish > $L/<PROJECT>_full.log 2>&1 &
 ```
 
-Long runs: start them in `tmux` (or `nohup ... > runs/<PROJECT>/batch.log 2>&1 &`) so they survive a dropped ssh.
+| Option | Effect |
+|---|---|
+| `--only ID ...` | just these samples |
+| `--until convert\|segment\|qa\|deliver` | stop after that step (`qa` = objects + ortho + results + montage) |
+| `--force` | redo samples that already have a delivery zip (e.g. after re-tuning; the QA samples need it to get Fiji/GIFs/zip) |
+| `--publish` | copy `delivery/*.zip` + `summary.csv` to `deliver_to` (only if no sample failed) |
 
-Equivalent single steps for one sample (useful for QA and re-runs):
+Per-sample outcome: `<runs_root>/batch_status.csv` (ok / qa / converted / skipped / failed + error). A failed sample
+does not stop the batch; fix it and re-run the same command.
+
+Single steps for one sample (useful for re-runs):
 
 ```bash
-pixi run to-zarr --input data/<id>.tif          # ImageJ TIFF -> data/<id>/<id>.ome.zarr (once)
-pixi run gc-studio data/<id>/<id>.ome.zarr      # optional: check channels / tune; writes <id>.gcseg.yaml
-pixi run headless data/<id>/<id>.ome.zarr       # segment + ortho + results + objects + montage + Fiji + GIFs
-pixi run deliver runs/<id>                      # delivery zip
+pixi run -e headless to-zarr --input <tif or slice folder> --output <data_root>/<id>/<id>.ome.zarr
+pixi run gc-studio <data_root>/<id>/<id>.ome.zarr     # check channels / tune; writes <id>.gcseg.yaml
+GCSEG_RUN_DIR=<runs_root> pixi run -e headless headless <data_root>/<id>/<id>.ome.zarr
 ```
-
-Run folders go to `runs/` unless `GCSEG_RUN_DIR` points elsewhere (e.g. `GCSEG_RUN_DIR=runs/<PROJECT>`). Per-Z slice
-folders (`source_format: slice_folder`) are converted by the batch; `to-zarr` on its own takes an ImageJ TIFF.
 
 ## 4. QA one sample first
 
@@ -103,10 +113,10 @@ searches; record what changed and why in the dataset log.
 
 After the full batch:
 
-1. Check `runs/<PROJECT>/summary.csv`: one row per sample, `n_flagged` small relative to `n_gc`.
+1. Check `<runs_root>/summary.csv` (has a `group` column) and `batch_status.csv`: one row per sample, `n_flagged` small relative to `n_gc`.
 2. Skim each sample's `ortho_labels.png`.
-3. Copy `runs/<PROJECT>/delivery/*.zip` and `runs/<PROJECT>/summary.csv` to `deliver_to` on RFS (the batch does
-   this; by hand: `rsync -av --progress runs/<PROJECT>/delivery/ runs/<PROJECT>/summary.csv "<deliver_to>/"`).
+3. `--publish` copies `<runs_root>/delivery/*.zip` and `summary.csv` to `deliver_to` on RFS (by hand:
+   `rsync -av <runs_root>/delivery/ <runs_root>/summary.csv "<deliver_to>/"`).
 4. Verify the zips open from the share.
 
 ## 6. Reply

@@ -6,7 +6,7 @@ works from that folder. (It replaced the arivis Pro front end, now in `archive/a
 still render with `--raw`.)
 
 ```bash
-pixi run to-zarr --input data/M434F.tif            # once: data/M434F/M434F.ome.zarr (4-level pyramid, ~2x smaller)
+pixi run -e headless to-zarr --input data/M434F.tif  # (or a per-(C,Z) OME-TIFF slice folder) once: data/M434F/M434F.ome.zarr (4-level pyramid, ~2x smaller)
 pixi run headless data/M434F/M434F.ome.zarr ...    # = segment + ortho + render, per sample
 
 pixi run segment data/M434F/M434F.ome.zarr [--level 1] [--bin N]

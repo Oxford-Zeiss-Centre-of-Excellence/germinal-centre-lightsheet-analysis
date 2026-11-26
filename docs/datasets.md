@@ -15,15 +15,18 @@ arrives; update the status when delivered.
 |---|---|
 | Imaging | 10 spleens, imaged 17-18 Nov 2026 by Luca on the UltraII, 0.63x zoom |
 | Format | per-Z OME-TIFF slices, one folder per spleen, channel files `C00` / `C01`; ~352 GB in total |
-| Voxel (z, y, x) | 2 x 3.776 x 3.776 µm |
+| Voxel (z, y, x) | from file metadata: 17 Nov (RM-1034c, RM-473e, RM-473f) 2 x 3.776 x 3.776 µm; 18 Nov (other 7) 2 x 4.794 x 4.794 µm, although all are named `0d63zoom`. **Asked Luca 26 Nov 2026 to confirm.** |
 | Channels | 2: `C01` = 568 nm tdTomato (GC), `C00` = 488 nm (reference) |
-| Groups | TATO vs MFAT |
+| Groups | TATO: RM-1034a/c/e/f, RM-1043b (name as acquired; possibly 1034b, asked); MFAT: RM-473b/c/e/f, RM-511d |
 | Manifest | `projects/MT26_flu.yaml` ([runbook](runbook.md#2-write-the-project-manifest)) |
 | Results to | `gcseg_results/` next to the raw data on the RFS share |
-| Status | requested 26 Nov 2026; processing (conversion + QA of the first sample) |
+| Data / runs | kirpc602 `/mnt/Data/kko/gcseg/{data,runs}/MT26_flu`, logs in `/mnt/Data/kko/gcseg/logs/` |
+| Status | requested 26 Nov 2026; QA on RM-1034c (17 Nov) + RM-1034a (18 Nov), other 8 converting |
 
-Notes: the voxel is finer than TT26 (3.776 vs 4.794 µm in XY), so level 1 gives a finer analysis grid and more
-voxels per GC. Check that the size-dependent parameters (in µm) still behave on the first sample.
+Notes: channel order checked visually (C01 shows the GC blobs). All method parameters are in µm and the voxel is
+taken per sample, so the two pixel sizes need no parameter change; if the 17 Nov metadata is wrong, set
+`calibration_um` for those three samples in the manifest (and in their YAMLs) and re-run them with `--force`.
+Spleen volumes of the two days in `summary.csv` are a cross-check (TT26 spleens: 59-88 mm³).
 
 ## TT26
 
