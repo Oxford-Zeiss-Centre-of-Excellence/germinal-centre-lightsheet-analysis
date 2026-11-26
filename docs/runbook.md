@@ -81,7 +81,7 @@ Do not `sync` while a batch runs if `pixi.lock` changed (the env would be rebuil
 
 ```bash
 L=/mnt/Data/kko/gcseg/logs; mkdir -p $L
-# QA first: one sample per acquisition day / setting, stop after ortho + results + montage
+# QA first: one sample per acquisition day / setting, stop after ortho + results + montage + GIFs
 nohup pixi run -e headless batch projects/<PROJECT>.yaml --only <ID1> <ID2> --until qa > $L/<PROJECT>_qa.log 2>&1 &
 # meanwhile convert the rest (I/O bound: ~50 MB/s from RFS); use disjoint --only lists for parallel jobs
 nohup pixi run -e headless batch projects/<PROJECT>.yaml --only <ID3> ... --until convert > $L/<PROJECT>_convert.log 2>&1 &
@@ -92,7 +92,7 @@ nohup pixi run -e headless batch projects/<PROJECT>.yaml --publish > $L/<PROJECT
 | Option | Effect |
 |---|---|
 | `--only ID ...` | just these samples |
-| `--until convert\|segment\|qa\|deliver` | stop after that step (`qa` = objects + ortho + results + montage) |
+| `--until convert\|segment\|qa\|deliver` | stop after that step (`qa` = objects + ortho + results + montage + rotating GIFs) |
 | `--force` | redo samples that already have a delivery zip (e.g. after re-tuning; the QA samples need it to get Fiji/GIFs/zip) |
 | `--publish` | copy `delivery/*.zip` + `summary.csv` to `deliver_to` (only if no sample failed) |
 

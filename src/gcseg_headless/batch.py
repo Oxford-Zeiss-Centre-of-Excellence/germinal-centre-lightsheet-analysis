@@ -115,10 +115,10 @@ def process(m, s, until, force, opts, log):
     ortho.render(run, zarr, title=sid, log=log)
     results.render(run, zarr, log=log)
     montage.render(run, zarr, box_um=opts.get("box_um", 400.0), log=log)
+    volume.render(run, zarr, title=sid, log=log, **opts.get("render_kw", {}))      # rotating GIFs: part of QA
     if until == "qa":
         return "qa"
     fiji.render(run, zarr, max_mb=opts.get("max_mb", 1000.0), log=log)
-    volume.render(run, zarr, title=sid, log=log, **opts.get("render_kw", {}))
     deliver(run, zarr, log=log)
     return "ok"
 

@@ -191,7 +191,7 @@ def main(argv=None):
     p.add_argument("manifest", help="projects/<project>.yaml")
     p.add_argument("--only", nargs="+", help="sample ids (e.g. one sample for QA first)")
     p.add_argument("--until", choices=("convert", "segment", "qa", "deliver"), default="deliver",
-                   help="stop after this step (qa = objects + ortho + results + montage)")
+                   help="stop after this step (qa = objects + ortho + results + montage + GIFs)")
     p.add_argument("--force", action="store_true", help="re-run samples that already have a delivery zip")
     p.add_argument("--publish", action="store_true", help="copy delivery zips + summary.csv to the manifest's deliver_to")
     p.add_argument("--level", type=int, help="OME-Zarr level to analyse (default 1)")
