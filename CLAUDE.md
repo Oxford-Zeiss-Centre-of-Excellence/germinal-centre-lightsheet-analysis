@@ -2,7 +2,8 @@
 
 Project: `gcseg` - reusable 3D segmentation methods for light-sheet volumes (germinal centres), plus thin front ends:
 headless (`gcseg_headless`, OME-Zarr, Linux/Windows; the production route), GC Studio (per-sample YAML editor), CLI.
-All share the runner, the per-sample YAML and the run-folder format (`gcseg.runs`). See `README.md`.
+All share the runner, the per-sample YAML and the run-folder format (`gcseg.runs`). See `README.md` and the MkDocs
+site (`pixi run -e docs docs-serve`).
 
 The arivis Pro 4.4 front end is retired: code/docs/tests in `archive/arivis/` (not on the path, not tested), last live
 state at the tag `arivis-final`. Do not revive it unless asked.
@@ -24,8 +25,10 @@ state at the tag `arivis-final`. Do not revive it unless asked.
 - `pixi run gc-studio <data>` - tune a sample's parameters on a crop preview; auto-saves `<sample>.gcseg.yaml`.
 - `pixi run sis-inspect <doc.sis> [--json|--extract P OUT|--objects]` - read-only legacy arivis document reader.
 - `pixi run gcseg run --input data/X.tif --method gc_subtraction` (CLI full-res masks).
+- `pixi run -e docs docs-build` (strict) / `docs-serve` - MkDocs site from `docs/` (`mkdocs.yml`).
 
 ## Current status / next
 Parameters are per sample in `<sample>.gcseg.yaml` (sibling of the data; `src/gcseg_studio/config.py`), edited in GC
 Studio with auto-save; every run appends a `run` history entry. Do NOT run parameter searches unprompted; the user
-tunes in the Studio.
+tunes in the Studio. Routine batches, dataset log and open items: `docs/runbook.md`, `docs/datasets.md`,
+`docs/roadmap.md`.

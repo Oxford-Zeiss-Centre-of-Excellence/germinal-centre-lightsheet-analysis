@@ -73,6 +73,7 @@ pixi run gc-studio data/X.tif --calibration 2.0 4.794 4.794   # set the voxel si
 | `default` | 3.8 | library, tests, GC Studio (3.8 is historical: the former arivis interpreter) |
 | `gpu` | 3.8 | `default` + cupy 12 (optional) |
 | `headless` | 3.12 | OME-Zarr v3, pyvista/VTK rendering; the production pipeline |
+| `docs` | 3.12 | mkdocs-material: `docs-serve`, `docs-build` |
 
 ## Repository layout
 
@@ -95,8 +96,16 @@ New methods: [docs/adding_a_method.md](docs/adding_a_method.md).
 
 ## Documentation
 
+The docs are an MkDocs (Material) site built from `docs/`: `pixi run -e docs docs-serve` (live preview) or
+`pixi run -e docs docs-build` (strict, into `site/`). Start with the runbook and the dataset log.
+
 | Doc | What it covers |
 |---|---|
+| [docs/index.md](docs/index.md) | Overview, architecture, status |
+| [docs/runbook.md](docs/runbook.md) | Routine batch for a new dataset: manifest, QA, batch, delivery |
+| [docs/datasets.md](docs/datasets.md) | Datasets & deliveries log (TT26, MT26) |
+| [docs/outputs.md](docs/outputs.md) | Run folder and delivery zip contents |
+| [docs/roadmap.md](docs/roadmap.md) | Open items; planned method/preset marketplace |
 | [docs/methods/gc_subtraction.md](docs/methods/gc_subtraction.md) | Method `gc_subtraction`: steps, parameters, why, known limits |
 | [docs/headless.md](docs/headless.md) | Headless pipeline, outputs, rendering, Linux notes |
 | [docs/formats/arivis.md](docs/formats/arivis.md) | legacy arivis document format (read-only reader `pixi run sis-inspect`) |

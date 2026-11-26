@@ -73,8 +73,8 @@ mkdocs = "*"
 mkdocs-material = "*"
 
 [feature.docs.tasks]
-docs-serve = "mkdocs serve"
-docs-build = "mkdocs build --strict"
+docs-serve = { cmd = "mkdocs serve", env = { NO_MKDOCS_2_WARNING = "1" } }
+docs-build = { cmd = "mkdocs build --strict", env = { NO_MKDOCS_2_WARNING = "1" } }
 
 [environments]
 headless = { features = ["headless"], no-default-feature = true }

@@ -1,0 +1,53 @@
+site_name: gcseg - germinal-centre segmentation
+site_description: 3D segmentation of germinal centres in light-sheet volumes; runbook, outputs, methods and roadmap.
+repo_url: https://github.com/Oxford-Zeiss-Centre-of-Excellence/Arivis-Germinal-Centre
+edit_uri: edit/main/docs/
+docs_dir: docs
+site_dir: site
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - search.highlight
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle: {icon: material/brightness-7, name: Dark mode}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle: {icon: material/brightness-4, name: Light mode}
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+
+validation:
+  links:
+    not_found: warn
+    anchors: warn
+    absolute_links: warn
+    unrecognized_links: warn
+
+nav:
+  - Home: index.md
+  - Operations:
+      - Routine batch for a new dataset: runbook.md
+      - Datasets & deliveries: datasets.md
+      - Outputs (run folder, delivery zip): outputs.md
+      - Headless pipeline: headless.md
+  - Methods:
+      - gc_subtraction: methods/gc_subtraction.md
+      - Adding a method: adding_a_method.md
+  - Reference:
+      - Legacy arivis document format: formats/arivis.md
+      - arivis front end (archived): archive.md
+  - Roadmap: roadmap.md
