@@ -17,6 +17,8 @@ One folder per data id; a re-run replaces it. Written by `segment`, then filled 
 | `objects.csv` | `objects` (`render/objects.py`) | one row per GC: id, `volume_um3`, equivalent diameter, centroid and bounding box (µm), compactness, elongation, `flag` (`ok` / `non-compact` / `elongated`) |
 | `ortho_green.png` | `ortho` (`render/ortho.py`) | XY / YZ / XZ maximum projections of the GC channel, one physical scale, 1 mm bar |
 | `ortho_labels.png` | `ortho` | the same with one outline per GC (cyan ok, orange flagged) and a legend |
+| `slices_xy.png` | `slices` (`render/slices.py`) | 9 single XY planes through the GC z range, outlines of the objects cut by each plane (readable when the MIP is too dense) |
+| `slices/xy_z<um>.png` | `slices` | each of those planes at full grid resolution: GC channel alone \| with outlines |
 | `montage/montage_NNN.png` | `montage` (`render/montage.py`) | 10 x 10 tiles, one GC per 400 µm tile, largest first; GC-channel MIP over its depth, outline, caption id / volume / flag |
 | `fiji_image.tif` | `fiji` (`render/fiji.py`) | subsampled, calibrated ImageJ hyperstack (Z C Y X: GC, reference), <= ~1 GB (`--max-mb`) |
 | `fiji_labels.tif` | `fiji` | labels on the same subsampled grid (ids kept); for viewing only |

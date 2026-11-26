@@ -3,6 +3,7 @@
     python -m gcseg_headless segment data/M434F/M434F.ome.zarr [--level 1] [--bin N]
     python -m gcseg_headless ortho  [RUN] [--raw DATA]               # ortho_green.png, ortho_labels.png
     python -m gcseg_headless render [RUN] [--raw DATA] [--modes volume,surfaces] [--frames 72] [--size 600x900]
+    python -m gcseg_headless slices [RUN] [--raw DATA] [--n 9]        # slices_xy.png + slices/: XY planes + outlines
     python -m gcseg_headless objects [RUN]                            # objects.csv (volume, position, shape flag)
     python -m gcseg_headless fiji   [RUN] [--raw DATA] [--max-mb 1000] # subsampled fiji_image.tif + fiji_labels.tif
     python -m gcseg_headless montage [RUN] [--raw DATA]               # montage/montage_NNN.png, 10x10 GC tiles
@@ -51,6 +52,12 @@ def cmd_ortho(a):
     ortho.render(run, raw, title=title, log=log)
 
 
+def cmd_slices(a):
+    from gcseg.render import slices
+    run, raw, title = _run_and_raw(a)
+    slices.render(run, raw, n=a.n, title=title, log=log)
+
+
 def cmd_objects(a):
     from gcseg.render import objects
     objects.render(a.run or runs.latest_run(), log=log)
@@ -92,12 +99,13 @@ def cmd_render(a):
 
 
 def cmd_all(a):
-    from gcseg.render import fiji, montage, objects, ortho, results, volume
+    from gcseg.render import fiji, montage, objects, ortho, results, slices, volume
     from .segment import segment, sample_name
     for d in a.data:
         run = segment(d, a.level, a.bin, log=log)
         objects.render(run, log=log)                    # first: ortho + montage colour flagged objects from it
         ortho.render(run, d, title=sample_name(d), log=log)
+        slices.render(run, d, title=sample_name(d), log=log)
         results.render(run, d, log=log)
         montage.render(run, d, box_um=a.box_um, log=log)
         fiji.render(run, d, max_mb=a.max_mb, log=log)
@@ -154,6 +162,10 @@ def main(argv=None):
     p = sub.add_parser("ortho", help="orthogonal MIPs of the GC channel (+ object outlines)")
     run_args(p)
     p.set_defaults(fn=cmd_ortho)
+    p = sub.add_parser("slices", help="XY in-plane slices with the outlines cutting each plane (dense data)")
+    run_args(p)
+    p.add_argument("--n", type=int, default=9, help="number of planes (default 9)")
+    p.set_defaults(fn=cmd_slices)
     p = sub.add_parser("objects", help="objects.csv: volume, position and shape flag per object")
     p.add_argument("run", nargs="?", help="run folder (default: newest in runs/)")
     p.set_defaults(fn=cmd_objects)

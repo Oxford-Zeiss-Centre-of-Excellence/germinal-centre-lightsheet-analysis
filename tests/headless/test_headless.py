@@ -123,3 +123,18 @@ def test_cli_ortho_defaults_to_latest_run_and_its_source(run, monkeypatch, capsy
     assert os.path.exists(os.path.join(run, "ortho_labels.png"))
     with open(os.path.join(run, "run.json")) as f:
         assert json.load(f)["source"].endswith("S.ome.zarr")
+
+
+def test_slices_planes_and_overview(sample, run, tmp_path):
+    from gcseg.render import slices
+    from gcseg import runs as R
+    labels, _meta = R.load_run(run)
+    zs = slices.pick_planes(labels, 5)
+    assert zs == sorted(zs) and all(labels[z].any() for z in zs[1:-1])
+    p = slices.render(run, sample, out_dir=str(tmp_path), n=5, log=lambda m: None)
+    from PIL import Image
+    assert Image.open(p).size[0] > 0
+    pairs = sorted(os.listdir(str(tmp_path / "slices")))
+    assert len(pairs) == len(zs) and pairs[0].startswith("xy_z")
+    w = Image.open(str(tmp_path / "slices" / pairs[0])).size[0]
+    assert w == 2 * labels.shape[2] + 6                       # raw | outlines side by side

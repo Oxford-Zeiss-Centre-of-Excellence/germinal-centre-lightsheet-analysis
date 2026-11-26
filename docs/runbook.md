@@ -92,7 +92,7 @@ nohup pixi run -e headless batch projects/<PROJECT>.yaml --publish > $L/<PROJECT
 | Option | Effect |
 |---|---|
 | `--only ID ...` | just these samples |
-| `--until convert\|segment\|qa\|deliver` | stop after that step (`qa` = objects + ortho + results + montage + rotating GIFs) |
+| `--until convert\|segment\|qa\|deliver` | stop after that step (`qa` = objects + ortho + XY slices + results + montage + rotating GIFs) |
 | `--force` | redo samples that already have a delivery zip (e.g. after re-tuning; the QA samples need it to get Fiji/GIFs/zip) |
 | `--publish` | copy `delivery/*.zip` + `summary.csv` to `deliver_to` (only if no sample failed) |
 
@@ -122,6 +122,9 @@ Values outside the `qc_reference` batches' range (manifest key; e.g. TT26) are h
 bars are objects below 1e6 µm³ (~124 µm across): a tall grey peak means many small fragments, i.e. over-segmentation.
 
 What to look for:
+
+- `slices_xy.png` (and full-res pairs in `slices/`): single XY planes, raw | outlines. With dense data the
+  ortho MIP is unreadable; here each outline should sit on a bright GC blob in that plane.
 
 - `ortho_labels.png`: outlines sit on bright GC-channel blobs; no outlines along the tissue edge or in haze.
 - `montage/montage_001.png`: largest objects first; flagged (orange) objects should be few and plausibly merged or

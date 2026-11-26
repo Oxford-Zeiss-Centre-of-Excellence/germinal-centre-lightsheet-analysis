@@ -26,7 +26,7 @@ COLUMNS = [                   # key, label, format, compared to the reference ra
     ("n_flagged", "flagged", "%d", False),
 ]
 KEY_PARAMS = ("seed", "grow", "grow_core", "min_vol_um3", "contrast_sigma_um")    # shown per sample; all in run.json
-FILES = ("ortho_labels.png", "ortho_green.png", os.path.join("montage", "montage_001.png"))
+FILES = ("ortho_labels.png", "slices_xy.png", "ortho_green.png", os.path.join("montage", "montage_001.png"))
 
 CSS = """
 :root{--bg:#fff;--fg:#1d1d1f;--mut:#6e6e73;--line:#d2d2d7;--card:#f5f5f7;--hi:#fff1d6;--hiFg:#8a4b00;--lo:#e3f0ff;

@@ -84,7 +84,7 @@ def zarr_info(zarr):
 
 def process(m, s, until, force, opts, log):
     from gcseg.deliver import deliver
-    from gcseg.render import fiji, montage, objects, ortho, results, volume
+    from gcseg.render import fiji, montage, objects, ortho, results, slices, volume
     from .segment import segment
     from .to_zarr import convert, set_voxel
 
@@ -113,6 +113,7 @@ def process(m, s, until, force, opts, log):
         return "segmented"
     objects.render(run, log=log)
     ortho.render(run, zarr, title=sid, log=log)
+    slices.render(run, zarr, title=sid, log=log)
     results.render(run, zarr, log=log)
     montage.render(run, zarr, box_um=opts.get("box_um", 400.0), log=log)
     volume.render(run, zarr, title=sid, log=log, **opts.get("render_kw", {}))      # rotating GIFs: part of QA

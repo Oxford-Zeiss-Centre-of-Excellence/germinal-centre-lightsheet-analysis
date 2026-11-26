@@ -41,7 +41,7 @@ case "$cmd" in
     ssh "$HOST" "cd $REPO && $PIXI qc projects/$p.yaml" | tail -1
     mkdir -p "$HERE/runs/$p"
     rsync -a --prune-empty-dirs --include '*/' --include qc.html --include summary.csv --include batch_status.csv \
-      --include 'ortho_*.png' --include 'montage_001.png' --include '*.gif' --include run.json --include results.txt --exclude '*' \
+      --include 'ortho_*.png' --include slices_xy.png --include 'xy_z*.png' --include 'montage_001.png' --include '*.gif' --include run.json --include results.txt --exclude '*' \
       "$HOST:$r/" "$HERE/runs/$p/"
     echo "QC page: $HERE/runs/$p/qc.html"
     [ "${2:-}" = "--no-open" ] || xdg-open "$HERE/runs/$p/qc.html" >/dev/null 2>&1 || true;;
