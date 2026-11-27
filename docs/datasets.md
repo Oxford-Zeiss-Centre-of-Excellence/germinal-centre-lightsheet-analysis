@@ -6,7 +6,7 @@ arrives; update the status when delivered.
 
 | Dataset | Samples | Format | Status |
 |---|---|---|---|
-| [MT26 X-31 flu, TATO vs MFAT](#mt26-x-31-flu-tato-vs-mfat) | 10 spleens | per-Z OME-TIFF slices, ~352 GB | requested 26 Nov 2026; processing |
+| [MT26 X-31 flu, TATO vs MFAT](#mt26-x-31-flu-tato-vs-mfat) | 10 spleens | per-Z OME-TIFF slices, ~352 GB | delivered 27 Nov 2026 (folders on RFS) |
 | [TT26](#tt26) | 7 spleens | ImageJ TIFF | delivered early Nov 2026 |
 
 ## MT26 X-31 flu, TATO vs MFAT
@@ -22,7 +22,7 @@ arrives; update the status when delivered.
 | Results to | `gcseg_results/` next to the raw data on the RFS share |
 | Parameters | `seed 4` (as TT26) + `min_vol_um3 3e5` (TT26: 3e4), chosen 27 Nov 2026 from a sweep of seed 4/5/6 x min_vol 1e5/3e5 on RM-1034a/f and RM-511d: min_vol removes the small speck objects (GC-sized count unchanged, GC/spleen % -0.5 to -0.9 points); seed barely matters, seed 6 drops real GCs on RM-1034f. Objects below ~83 µm equivalent diameter are not counted. |
 | Data / runs | kirpc602 `/mnt/Data/kko/gcseg/{data,runs}/MT26_flu`, logs in `/mnt/Data/kko/gcseg/logs/` |
-| Status | requested 26 Nov 2026; QA on RM-1034c (17 Nov) + RM-1034a (18 Nov), other 8 converting |
+| Status | delivered 27 Nov 2026: `gcseg_results/` (one folder per spleen + `summary.csv`) next to the raw data on RFS. Mean GC count TATO 1454 vs MFAT 917; GC/spleen volume TATO 5.6 % vs MFAT 2.4 % (TT26: 0.3-3.6 %). |
 
 Notes: channel order checked visually (C01 shows the GC blobs). All method parameters are in µm and the voxel is
 taken per sample. A manifest `calibration_um` overrides wrong file metadata: the batch writes it into the OME-Zarr
