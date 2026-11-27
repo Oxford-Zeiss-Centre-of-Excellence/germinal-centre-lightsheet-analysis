@@ -2,16 +2,17 @@
 
 ## Now
 
-- **Manifest-driven batch** (`pixi run -e headless batch projects/<PROJECT>.yaml`): slice-folder conversion,
-  segment, render, deliver and copy to RFS in one command ([runbook](runbook.md)). Being implemented.
-- **MT26 X-31 flu**: process and deliver the 10 spleens ([datasets](datasets.md#mt26-x-31-flu-tato-vs-mfat)).
+- **MT26 X-31 flu** (headless only for this delivery): parameter comparison (`sweep`) on 3 spleens, the user picks
+  `seed` / `min_vol_um3`, then `tools/kirpc batch MT26_flu --force --publish` writes per-sample folders to RFS
+  ([datasets](datasets.md#mt26-x-31-flu-tato-vs-mfat), [runbook](runbook.md)).
+- Done: manifest batch (convert, segment, QA with XY slices + GIFs, deliver, publish as folders or zips),
+  `tools/kirpc` shortcuts, `sweep`, arivis archived, Python 3.12.
 
 ## Open items
 
-1. **Group-level summary.** Carry the manifest `group` into `summary.csv` and add a per-group table (GC count,
-   GC/spleen %) to the delivery, so TATO vs MFAT style comparisons need no spreadsheet work.
-2. **Finer voxel sizes.** MT26 is 3.776 µm in XY vs 4.794 µm for TT26: confirm the µm-based parameters and the
-   level-1 grid give comparable objects; document any per-dataset parameter change in the dataset log.
+1. **Group-level summary.** `summary.csv` has the manifest `group`; still to do: a per-group table (GC count,
+   GC/spleen %) in the delivery, so TATO vs MFAT comparisons need no spreadsheet work.
+2. **Web GC Studio** (planned, below) to replace the PyQt Studio on headless servers.
 3. **Mesh export** of GC surfaces (e.g. per-object `.ply`/`.obj` or one `.vtp`) for 3D figures.
 4. **Fiji plugin / Fiji-side QA**: today Fiji gets subsampled TIFFs + ROI zips; a plugin could open a delivery
    folder in one step.
@@ -19,6 +20,23 @@
 6. **Methods.** A second method (e.g. a trained CNN on kirpc602's GPUs, using the delivered labels as a starting
    point for annotation) would exercise the registry and the marketplace below.
 7. **License**: still a TODO in `pyproject.toml`; needed before any public catalogue.
+
+## Web GC Studio (planned, not started)
+
+Decided 27 Nov 2026: deliveries stay headless (sweep + pick from slices); the Studio moves to the browser later.
+
+- **Why**: the PyQt Studio needs a display on the server; data (OME-Zarr, ~20 GB per spleen) lives on kirpc602.
+- **Shape**: a small Python backend on kirpc602 (`gcseg_web`, e.g. FastAPI) serving crops of the OME-Zarr at any
+  level, preview segmentations of a crop with given parameters (`runner.segment_binned` on the crop), the per-sample
+  YAML (`gcseg_studio.config.SampleConfig`: load, validate, auto-save, history) and the run folders' QA images; a JS
+  front end (Vite, hot reload) with crop/plane viewer, outline overlay, parameter panel from the method's `Param`
+  metadata (names, units, ranges) and a side-by-side view of sweep settings. Access: `ssh -L 8000:localhost:8000
+  kirpc602`, nothing large leaves the server.
+- **Not Tauri for now**: a desktop shell adds a Rust toolchain and per-OS packaging and still has to fetch data from
+  the server; it can wrap the same front end later if a desktop app is wanted.
+- **PyQt Studio**: archive next to `archive/arivis/` as the reference once the web Studio covers it; its YAML logic
+  stays in the library and is reused.
+- **Shared with the marketplace below**: the same JS front-end stack and the method/`Param` metadata export.
 
 ## Method/plugin marketplace (planned, JS)
 
