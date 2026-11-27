@@ -28,12 +28,12 @@ case "$cmd" in
   batch)
     need_project "${1:-}"; p=$1; shift
     log="$BASE/logs/${p}_$(date +%Y%m%d-%H%M%S).log"
-    ssh -n "$HOST" "mkdir -p $BASE/logs && cd $REPO && setsid nohup bash -c '$PIXI batch projects/$p.yaml $*' > $log 2>&1 < /dev/null & echo started: $log"
+    ssh -f -n "$HOST" "mkdir -p $BASE/logs && cd $REPO && setsid nohup bash -c '$PIXI batch projects/$p.yaml $*' > $log 2>&1 < /dev/null &"; echo "started: $log"
     echo "follow: tools/kirpc log $p   |   status: tools/kirpc status $p";;
   sweep)
     need_project "${1:-}"; p=$1; shift
     log="$BASE/logs/${p}_sweep_$(date +%Y%m%d-%H%M%S).log"
-    ssh -n "$HOST" "mkdir -p $BASE/logs && cd $REPO && setsid nohup bash -c '$PIXI sweep projects/$p.yaml $*' > $log 2>&1 < /dev/null & echo started: $log";;
+    ssh -f -n "$HOST" "mkdir -p $BASE/logs && cd $REPO && setsid nohup bash -c '$PIXI sweep projects/$p.yaml $*' > $log 2>&1 < /dev/null &"; echo "started: $log";;
   sweep-fetch)
     need_project "${1:-}"; p=$1; r=$(runs_root "$p")_sweep
     mkdir -p "$HERE/runs/${p}_sweep"
