@@ -12,6 +12,7 @@
     python -m gcseg_headless all DATA [DATA ...]   # segment + objects + ortho + results + montage + fiji + render + zip
     python -m gcseg_headless to-zarr --input X.tif|<slice folder> [--output X.ome.zarr]
     python -m gcseg_headless qc RUNS_ROOT [--reference OTHER/summary.csv]    # qc.html for a whole project
+    python -m gcseg_headless sweep projects/<project>.yaml --only ID ... --grid seed=4,5 --grid min_vol_um3=1e5,3e5
     python -m gcseg_headless batch projects/<project>.yaml [--only ID ...] [--until convert|segment|qa] [--publish]
 
 RUN defaults to the newest folder in runs/; DATA defaults to the run's own source (headless runs). arivis runs do
@@ -125,6 +126,11 @@ def cmd_qc(a):
     qc.render(root, reference=ref, log=log)
 
 
+def cmd_sweep(a):
+    from .sweep import parse_grid, run_sweep
+    return run_sweep(a.manifest, parse_grid(a.grid), only=a.only, out_root=a.out, log=log)
+
+
 def cmd_batch(a):
     from .batch import run_batch
     opts = dict(level=a.level, bin=a.bin, box_um=a.box_um, max_mb=a.max_mb, render_kw=_render_kw(a))
@@ -199,6 +205,12 @@ def main(argv=None):
     p.add_argument("--reference", nargs="*", help="summary.csv of earlier batches: highlight values outside their range")
     p.set_defaults(fn=cmd_qc)
     sub.add_parser("to-zarr", help="convert an ImageJ .tif or a per-(C,Z) OME-TIFF slice folder to OME-Zarr")
+    p = sub.add_parser("sweep", help="compare parameter settings on a few samples (asked-for comparisons only)")
+    p.add_argument("manifest", help="projects/<project>.yaml (samples must be converted)")
+    p.add_argument("--grid", action="append", required=True, help="name=v1,v2,... (repeat for a grid)")
+    p.add_argument("--only", nargs="+", help="sample ids")
+    p.add_argument("--out", help="default: <runs_root>_sweep")
+    p.set_defaults(fn=cmd_sweep)
     p = sub.add_parser("batch", help="routine batch from a project manifest (convert, segment, QA, deliver; resumable)")
     p.add_argument("manifest", help="projects/<project>.yaml")
     p.add_argument("--only", nargs="+", help="sample ids (e.g. one sample for QA first)")

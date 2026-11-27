@@ -9726,4 +9726,4 @@ packages:
   - matplotlib ; extra == 'io'
   - zarr>=3 ; extra == 'zarr'
   - tifffile ; extra == 'zarr'
-  requires_python: '>=3.8'
+  requires_python: '>=3.12'

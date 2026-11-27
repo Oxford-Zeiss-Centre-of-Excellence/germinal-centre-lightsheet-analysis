@@ -19,13 +19,16 @@ def sample_name(path):
     return os.path.basename(path.rstrip("/\\")).split(".")[0]
 
 
-def segment(data, level=None, bin_factor=None, root=None, log=print, extra_meta=None):
+def segment(data, level=None, bin_factor=None, root=None, log=print, extra_meta=None, params_override=None):
     """Run the sample's method on `data`; returns the run folder. Appends a `run` entry to the sample's YAML.
-    `extra_meta` (e.g. project, group) is stored in run.json and carried into results.json / summary.csv."""
+    `extra_meta` (e.g. project, group) is stored in run.json and carried into results.json / summary.csv.
+    `params_override` (parameter sweeps) is applied on top of the YAML for this run only: the YAML is not saved."""
     zarr = is_zarr(data)
     level = (ZARR_LEVEL if zarr else 0) if level is None else level
     src = open_stack(data, level)
     cfg = SampleConfig.for_data(data)
+    if params_override:
+        cfg.set(params=params_override)                              # validated; in memory only
     if not os.path.exists(cfg.path):
         log("WARNING no %s -> method defaults (create it with `pixi run gc-studio %s`)" % (cfg.path, data))
     method = cfg.method.name
@@ -65,7 +68,7 @@ def segment(data, level=None, bin_factor=None, root=None, log=print, extra_meta=
     meta.update(runs.grid_meta(src.shape, used, factors))
     meta.update({k: v for k, v in (extra_meta or {}).items() if v is not None})
     run = runs.save_run(labels, meta, root, name=name)                 # runs/<sample>/, replaced on re-run
-    if os.path.exists(cfg.path):
+    if os.path.exists(cfg.path) and not params_override:
         cfg.save(event="run", source="headless", n_objects=n, input_shape=list(src.shape), run=os.path.basename(run))
     log("%s: %d objects in %.0fs -> %s" % (name, n, time.time() - t0, run))
     return run

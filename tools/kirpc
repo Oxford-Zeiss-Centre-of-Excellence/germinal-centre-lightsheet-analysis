@@ -2,6 +2,8 @@
 # Shortcuts from the workstation to the batch machine (kirpc602). Usage:
 #   tools/kirpc sync                         copy this repo (code only) to the remote and install the headless env
 #   tools/kirpc batch <project> [batch args] start `batch projects/<project>.yaml ...` in the background (nohup)
+#   tools/kirpc sweep <project> [sweep args] start `sweep projects/<project>.yaml ...` in the background
+#   tools/kirpc sweep-fetch <project>        copy <runs_root>_sweep (results, slices, sweep_summary.csv) to runs/
 #   tools/kirpc status <project>             per-sample status, running jobs, last log lines
 #   tools/kirpc log <project>                follow the newest log of that project
 #   tools/kirpc qc <project> [--no-open]     build qc.html remotely, copy it + its images to runs/<project>/, open it
@@ -28,6 +30,16 @@ case "$cmd" in
     log="$BASE/logs/${p}_$(date +%Y%m%d-%H%M%S).log"
     ssh -n "$HOST" "mkdir -p $BASE/logs && cd $REPO && setsid nohup bash -c '$PIXI batch projects/$p.yaml $*' > $log 2>&1 < /dev/null & echo started: $log"
     echo "follow: tools/kirpc log $p   |   status: tools/kirpc status $p";;
+  sweep)
+    need_project "${1:-}"; p=$1; shift
+    log="$BASE/logs/${p}_sweep_$(date +%Y%m%d-%H%M%S).log"
+    ssh -n "$HOST" "mkdir -p $BASE/logs && cd $REPO && setsid nohup bash -c '$PIXI sweep projects/$p.yaml $*' > $log 2>&1 < /dev/null & echo started: $log";;
+  sweep-fetch)
+    need_project "${1:-}"; p=$1; r=$(runs_root "$p")_sweep
+    mkdir -p "$HERE/runs/${p}_sweep"
+    rsync -a --prune-empty-dirs --include '*/' --include sweep_summary.csv --include summary.csv --include results.txt \
+      --include run.json --include slices_xy.png --include 'xy_z*.png' --exclude '*' "$HOST:$r/" "$HERE/runs/${p}_sweep/"
+    echo "copied to $HERE/runs/${p}_sweep/  (table: sweep_summary.csv)";;
   status)
     need_project "${1:-}"; r=$(runs_root "$1")
     ssh "$HOST" "column -s, -t < $r/batch_status.csv 2>/dev/null || echo 'no batch_status.csv yet';

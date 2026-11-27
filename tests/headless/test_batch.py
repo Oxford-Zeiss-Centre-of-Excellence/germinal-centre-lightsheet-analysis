@@ -148,3 +148,27 @@ def test_publish_as_folders_unpacks_each_zip_and_skips_unchanged(tmp_path):
     m["publish_as"] = "zip"
     publish(m, logs.append)
     assert (dest / "A.zip").exists()
+
+
+def test_sweep_overrides_in_memory_and_summarises(slices, tmp_path):
+    import yaml
+    from gcseg_headless.batch import run_batch
+    from gcseg_headless.sweep import parse_grid, run_sweep
+    folder, _ = slices
+    m = {"project": "P", "source_root": os.path.dirname(folder), "data_root": str(tmp_path / "data"),
+         "runs_root": str(tmp_path / "runs"), "channels": {"gc": 2, "ref": 1}, "params": FAST_PARAMS,
+         "framework": {"slab_z": 24}, "samples": [{"id": "A", "group": "G", "source": "RM-1"}]}
+    man = str(tmp_path / "P.yaml")
+    yaml.safe_dump(m, open(man, "w"))
+    run_batch(man, until="convert", log=lambda s: None)
+    ypath = str(tmp_path / "data" / "A" / "A.gcseg.yaml")
+    before = open(ypath).read()
+    grid = parse_grid(["seed=4,6"])
+    assert run_sweep(man, grid, log=lambda s: None) == 0
+    assert open(ypath).read() == before                               # sample YAML untouched
+    out = tmp_path / "runs_sweep"
+    assert (out / "seed-4" / "A" / "slices_xy.png").exists() and (out / "seed-6" / "A" / "results.json").exists()
+    rows = list(csv.DictReader(open(str(out / "sweep_summary.csv"))))
+    assert [r["setting"] for r in rows] == ["seed-4", "seed-6"]
+    assert json.loads(rows[1]["params"])["seed"] == 6.0
+    assert int(rows[1]["n_gc"]) <= int(rows[0]["n_gc"])               # stricter seed -> no more objects
