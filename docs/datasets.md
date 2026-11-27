@@ -20,6 +20,7 @@ arrives; update the status when delivered.
 | Groups | TATO: RM-1034a/c/e/f, RM-1043b (tube labels differed; Robert confirmed TATO 104.3b, 26 Nov 2026); MFAT: RM-473b/c/e/f, RM-511d |
 | Manifest | `projects/MT26_flu.yaml` ([runbook](runbook.md#2-write-the-project-manifest)) |
 | Results to | `gcseg_results/` next to the raw data on the RFS share |
+| Parameters | `seed 4` (as TT26) + `min_vol_um3 3e5` (TT26: 3e4), chosen 27 Nov 2026 from a sweep of seed 4/5/6 x min_vol 1e5/3e5 on RM-1034a/f and RM-511d: min_vol removes the small speck objects (GC-sized count unchanged, GC/spleen % -0.5 to -0.9 points); seed barely matters, seed 6 drops real GCs on RM-1034f. Objects below ~83 µm equivalent diameter are not counted. |
 | Data / runs | kirpc602 `/mnt/Data/kko/gcseg/{data,runs}/MT26_flu`, logs in `/mnt/Data/kko/gcseg/logs/` |
 | Status | requested 26 Nov 2026; QA on RM-1034c (17 Nov) + RM-1034a (18 Nov), other 8 converting |
 

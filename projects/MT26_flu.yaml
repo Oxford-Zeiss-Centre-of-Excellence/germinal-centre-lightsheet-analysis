@@ -11,7 +11,7 @@ deliver_to: "/home/kko/mnt/RFS/Mitochondrial fusion/MT26/TATO vs MFAT X-31 light
 qc_reference: [/mnt/Data/kko/gcseg/runs/TT26/summary.csv]   # qc.html: flag values outside TT26
 publish_as: folders          # RFS write from kirpc602 tested 26 Nov 2026 (~39 MB/s): plain folders, no zips
 channels: {gc: 2, ref: 1}
-params: {seed: 4.0}                                 # same as the delivered TT26 batch
+params: {seed: 4.0, min_vol_um3: 3.0e+5}   # chosen 27 Nov 2026 from the sweep (runs/MT26_flu_sweep): seed as TT26, objects < 3e5 um3 (~83 um) dropped
 samples:
   - {id: RM-1034c, group: TATO, source: "261117_RM-1034c_tato-0d63zoom-448_60p-568_60p-50ms-LR_16-43-48", calibration_um: [2.0, 4.794359, 4.794359]}
   - {id: RM-473e, group: MFAT, source: "261117_RM-473e_mfat-0d63zoom-448_60p-568_60p-50ms-LR_16-08-02", calibration_um: [2.0, 4.794359, 4.794359]}
