@@ -9,7 +9,10 @@ description = "Reusable 3D segmentation methods for light-sheet volumes (germina
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = ["numpy", "scipy", "scikit-image"]
-# license: TODO choose before publishing (e.g. MIT / BSD-3 / Apache-2.0)
+license = { text = "BSD-3-Clause" }
+
+[project.urls]
+Repository = "https://github.com/Oxford-Zeiss-Centre-of-Excellence/germinal-centre-lightsheet-analysis"
 
 [project.optional-dependencies]
 io = ["tifffile", "matplotlib"]

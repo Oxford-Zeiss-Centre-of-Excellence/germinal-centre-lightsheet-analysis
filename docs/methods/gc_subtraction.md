@@ -1,7 +1,11 @@
 # Method `gc_subtraction`
 
-Code: `src/gcseg/methods/gc_subtraction.py` (shape helpers in `src/gcseg/ops.py`: `regrow_cores`,
-`reshape_noncompact`). Same code in every front end (headless, GC Studio, CLI; formerly arivis).
+The method in one sentence: subtract the matched reference channel from the GC channel, keep what stands out locally, and
+keep only blob-like objects. This page explains each step; you do not need it to run the pipeline
+([guide](../index.md)). Code: `src/gcseg/methods/gc_subtraction.py`, with helpers in `src/gcseg/ops.py`.
+
+The paper uses seed 4 and a minimum volume of 3 x 10<sup>5</sup> µm³; this page shows the method defaults
+([Reproduce the paper](../reproduce-paper.md)).
 
 ## Idea
 
@@ -41,16 +45,16 @@ $\sigma$ (µm), and the masked local mean of $f$ over the voxels $w$ is
 \langle f \rangle_{\sigma,w} = \frac{G_\sigma * (f\,w)}{G_\sigma * w}
 ```
 
-Each step below shows its XY maximum-intensity projection (MIP over Z) on M434F, made with the same functions
+Each step below shows its XY maximum-intensity projection (MIP over Z) of one spleen, made with the same functions
 as the method (`step0` = input: GC channel green, reference magenta).
 
-<img src="img/gc_subtraction/step0_input.png" width="320" alt="Step 0: input channels, XY MIP of M434F">
+<img src="img/gc_subtraction/step0_input.png" width="320" alt="Step 0: input channels, XY projection">
 
 1. **Tissue mask**: Otsu threshold on the log of both channels, largest component, holes filled:
    $T = \mathrm{fill}\big(\mathrm{largest}\{\log(1 + G_{10} * (g + r)) > t_{\mathrm{Otsu}}\}\big)$.
    Its volume $V_T$ is the spleen volume used for "GC volume relative to spleen".
 
-   <img src="img/gc_subtraction/step1_tissue.png" width="320" alt="Step 1: Tissue mask, XY MIP of M434F">
+   <img src="img/gc_subtraction/step1_tissue.png" width="320" alt="Step 1: Tissue mask, XY projection">
 
 2. **Channel normalisation**: subtract each channel's background $b$ (median outside $T$) and smooth
    (`Smoothing sigma` $\sigma_s$ = 7 µm): $s_g = G_{\sigma_s} * (g - b_g)$, $s_r = G_{\sigma_s} * (r - b_r)$.
@@ -61,7 +65,7 @@ as the method (`step0` = input: GC channel green, reference magenta).
    k = \frac{\langle s_g \rangle_{\sigma_k, w_k}}{\langle s_r \rangle_{\sigma_k, w_k}}
    ```
 
-   <img src="img/gc_subtraction/step2_gain.png" width="320" alt="Step 2: Local gain k, XY MIP of M434F">
+   <img src="img/gc_subtraction/step2_gain.png" width="320" alt="Step 2: Local gain k, XY projection">
 
 3. **Excess fraction** (`Level sigma` $\sigma_L$ = 150 µm), about 0 in tissue and follicles, high in GCs:
 
@@ -71,7 +75,7 @@ as the method (`step0` = input: GC channel green, reference magenta).
 
    with the floor $L_0$ = 5% of the median level over $T$.
 
-   <img src="img/gc_subtraction/step3_excess.png" width="320" alt="Step 3: Excess fraction e, XY MIP of M434F">
+   <img src="img/gc_subtraction/step3_excess.png" width="320" alt="Step 3: Excess fraction e, XY projection">
 
 4. **Masked local background removal** (`Background sigma` $\sigma_b$ = 100 µm, `Background peak cap` $c$ = 0.3),
    two passes; the second excludes every voxel the first one found above the cap:
@@ -80,10 +84,10 @@ as the method (`step0` = input: GC channel green, reference magenta).
    e' = e - \langle e \rangle_{\sigma_b,\, w_b}, \qquad w_b = T \wedge (e' \le c)\ \text{(from the previous pass)}
    ```
 
-   A broad diffuse ch2 glow (e.g. the central cavity of T1014F) cancels; a compact GC is excluded from the average
+   A broad diffuse ch2 glow (e.g. in the central cavity of a spleen) cancels; a compact GC is excluded from the average
    and keeps its height. $\sigma_b = 0$ turns it off.
 
-   <img src="img/gc_subtraction/step4_background.png" width="320" alt="Step 4: Background removed e', XY MIP of M434F">
+   <img src="img/gc_subtraction/step4_background.png" width="320" alt="Step 4: Background removed e', XY projection">
 
 5. **Local contrast** (`Local contrast sigma` $\sigma_c$ = 150 µm), a local z-score against the spread of the
    non-peak tissue $w_c = T \wedge (e' \le c)$:
@@ -94,13 +98,13 @@ as the method (`step0` = input: GC channel green, reference magenta).
 
    with $\epsilon$ = 20% of the median spread. $\sigma_c = 0$ = off (thresholds are then on $e'$, ~0.5 / 0.3).
 
-   <img src="img/gc_subtraction/step5_zscore.png" width="320" alt="Step 5: Local z-score z, XY MIP of M434F">
+   <img src="img/gc_subtraction/step5_zscore.png" width="320" alt="Step 5: Local z-score z, XY projection">
 
 6. **3D hysteresis** inside the tissue minus a rim (`Edge margin` $m$ = 30 µm):
    $M = \mathrm{fill}\big(\mathrm{hyst}(z;\ \text{grow } 2,\ \text{seed } 5)\big) \cap T_{\ominus m}$,
    labelled, objects below `Min volume` (30000 µm³) dropped.
 
-   <img src="img/gc_subtraction/step6_hysteresis.png" width="320" alt="Step 6: Hysteresis objects, XY MIP of M434F">
+   <img src="img/gc_subtraction/step6_hysteresis.png" width="320" alt="Step 6: Hysteresis objects, XY projection">
 
 7. **Core regrowth** (`Core grow threshold` 3, `Regrow distance` $D$ = 30 µm): a stricter hysteresis
    $C = \mathrm{hyst}(z;\ 3,\ 5)$ gives each GC's core $C_i$. Each core is re-grown into $M$ by at most $D$:
@@ -112,7 +116,7 @@ as the method (`step0` = input: GC channel green, reference magenta).
    A GC's sharp edge is restored, while long low-contrast tails, sheets and bridges that grow 2 attaches to it are
    cut. 0 = off.
 
-   <img src="img/gc_subtraction/step7_regrow.png" width="320" alt="Step 7: Regrown cores, XY MIP of M434F">
+   <img src="img/gc_subtraction/step7_regrow.png" width="320" alt="Step 7: Regrown cores, XY projection">
 
 8. **Shape check** (`Compactness limit` $\rho_{\max}$ = 6, `Opening radius` $r_o$ = 25 µm, `Elongation limit`
    $\varepsilon_{\max}$ = 4). For each object of volume $V$, largest inscribed radius $r_{\mathrm{in}}$ (max of the
@@ -127,7 +131,7 @@ as the method (`step0` = input: GC channel green, reference magenta).
    split at necks (watershed on $-d$, seeds = h-maxima of the distance map $d$ with $h$ = 10 µm), and pieces with
    $V <$ `Min volume` or $\varepsilon \ge \varepsilon_{\max}$ are dropped. $\rho_{\max} = 0$ = off.
 
-   <img src="img/gc_subtraction/step8_shape.png" width="320" alt="Step 8: Final GCs after shape check, XY MIP of M434F">
+   <img src="img/gc_subtraction/step8_shape.png" width="320" alt="Step 8: Final GCs after shape check, XY projection">
 
 9. **Maximum volume** (optional, 0 = no limit) on the final objects.
 
@@ -135,14 +139,14 @@ Readouts per sample: number of GCs $N$, per-GC volumes $V_i$, total $\sum_i V_i$
 $\sum_i V_i / V_T$ of the spleen.
 
 A mismatch between mode and thresholds is refused (z-score values with local contrast off, or the reverse, or a core
-threshold outside grow..seed), so a stale pipeline fails loudly instead of segmenting all tissue.
+threshold outside grow..seed), so inconsistent settings fail loudly instead of segmenting all tissue.
 
 All thresholds are unitless or in µm and the voxel size is taken from the data, so results do not depend on the
 analysis grid. Heavy steps are multi-threaded and match the serial code exactly.
 
 ## Parameters
 
-| Name (GUI) | Key | Default | Level |
+| Name (GC Studio) | Key | Default | Level |
 |---|---|---|---|
 | Seed threshold | `seed` | 5 (z) | basic |
 | Grow threshold | `grow` | 2 (z) | basic |
@@ -162,7 +166,7 @@ analysis grid. Heavy steps are multi-threaded and match the serial code exactly.
 | Opening radius | `open_um` | 25 µm | advanced |
 | Elongation limit | `elong_max` | 4 | advanced |
 
-`pixi run gcseg list` prints the full descriptions and ranges. Per-sample values live in `<sample>.gcseg.yaml`.
+`pixi run gcseg list` prints the full descriptions and ranges. To change them, see [Tune the settings](../guide/2-tune.md).
 
 ## Why steps 7–8
 
@@ -172,12 +176,12 @@ light-sheet streaks. Real GCs are compact, reach z > 8 and have sharp edges into
 
 | Sample | Version | GCs | Total GC volume | GC / spleen | Median GC volume |
 |---|---|---|---|---|---|
-| M434F | steps 1–6 | 476 | 0.57 mm³ | 0.65% | 0.0006 mm³ |
-| M434F | steps 1–9 | 416 | 0.34 mm³ | 0.38% | 0.0006 mm³ |
-| T1014F | steps 1–6 | 588 | 2.54 mm³ | 3.84% | 0.0025 mm³ |
-| T1014F | steps 1–9 | 606 | 2.34 mm³ | 3.54% | 0.0025 mm³ |
+| Spleen A | steps 1–6 | 476 | 0.57 mm³ | 0.65% | 0.0006 mm³ |
+| Spleen A | steps 1–9 | 416 | 0.34 mm³ | 0.38% | 0.0006 mm³ |
+| Spleen B | steps 1–6 | 588 | 2.54 mm³ | 3.84% | 0.0025 mm³ |
+| Spleen B | steps 1–9 | 606 | 2.34 mm³ | 3.54% | 0.0025 mm³ |
 
-On M434F, 24 non-blob objects held 36% of the total GC volume before the fix. The median GC size is unchanged, so
+On spleen A, 24 non-blob objects held 36% of the total GC volume before the fix. The median GC size is unchanged, so
 the removed volume was the ribbons, not real GCs.
 
 ## Known limits
@@ -185,43 +189,15 @@ the removed volume was the ribbons, not real GCs.
 - A few very small GCs (< ~50 µm across) that are part of a non-compact object can be lost in step 8.
 - A few bead-sized objects can remain along a bright tissue rim.
 - Faint GCs in dark follicles may need a lower seed: some real GCs only reach z ≈ 3–4 and are never seeded at 5.
-  With steps 7–8 guarding against plateau artefacts, M434F and T1014F use `seed: 4` in their `.gcseg.yaml`
-  (M434F 416 → 591 GCs, 0.38 → 0.45% of spleen; T1014F 605 → 723 GCs, 3.54 → 3.64%). The count is more
+  The paper
+  therefore uses `seed: 4` (with otherwise default settings, spleen A goes from 416 to 591 GCs and from 0.38 to 0.45% of
+  spleen; spleen B from 605 to 723 GCs and from 3.54 to 3.64%). The count is more
   sensitive to the seed than the total volume: the extra GCs are mostly small and dim.
 - Smooth fields in steps 2–5 are computed on a coarse grid and upsampled by block replication, which leaves small
   steps near the tissue edge; a trilinear upsampling is a possible improvement (not yet applied).
 
-## Performance
+## Speed and memory
 
-Measured with the headless front end on a 16-core Linux workstation, CPU only, OME-Zarr level 1 (M434F: 902 × 1280 ×
-1080 voxels, 1.25 G voxels per channel). All speed-ups give **bit-for-bit identical** labels (checked against the
-previous code on both samples and in `tests/lib/test_parallel.py`).
-
-| | Before | Now |
-|---|---|---|
-| M434F, whole run | killed (out of memory, > 85 GB) | 384 s, 36 GB peak |
-| T1014F, whole run | ~380 s | 206 s |
-| Read + bin (M434F) | 44 s | 4 s |
-| Steps 2–5, feature (360 M-voxel sub-volume) | 218 s | 24 s |
-| Steps 6–8, objects (M434F) | 243 s | 70 s |
-
-What changed:
-
-- **Zarr / parallel reads**: OME-Zarr (and memory-mapped TIFF) slabs are read on a thread pool and written straight
-  into preallocated volumes (`runner.segment_binned(parallel_reads=True)`, set by the headless front end). The
-  retired arivis front end kept serial reads: its IPC connection was not thread-safe.
-- **Coarse fields stay coarse**: `ops.local_mean_coarse` bins `vol × w` per z-chunk and returns the coarse field;
-  steps 2–5 upsample it per chunk inside fused, threaded passes, so no full-size support/field copies or temporaries
-  are made.
-- **Objects without full-volume bookkeeping**: `ops.hysteresis_objects` replaces hysteresis + fill holes + label +
-  size filter (one 6-connected label, then work per 26-connected group); the core hysteresis runs per loose object
-  (`ops.core_labels`); regrowth and the shape check run per object on a thread pool.
-
-Where the time goes now (M434F): tissue mask ~65–105 s (depends on machine load), smoothing ~40 s, steps 3–5 ~100 s,
-steps 6–8 ~70 s.
-
-**GPU (next).** The CPU path is complete; `gaussian_filter_p` and the surface erosion already run on CUDA when cupy is
-present. The next GPU candidates are the full-volume `ndi.label` calls (tissue mask, hysteresis) and the distance
-transforms (`cupyx.scipy.ndimage` has `label` and `distance_transform_edt`). The `gpu` env (Python 3.12, cupy 13)
-includes the headless pipeline (`pixi run -e gpu headless ...`). Not done yet: on 2026-10-17 both available GPU machines
-(this workstation and kirpc602) reported an NVIDIA driver/library version mismatch and need a reboot.
+A whole spleen of 902 × 1280 × 1080 voxels (after 2x binning) takes 6 minutes and 36 GB of memory at peak on 16 CPU cores,
+measured for reading and segmentation. Smooth fields are computed on a coarse grid and objects are processed one by one on
+several threads; the tests check the threaded steps against serial code.

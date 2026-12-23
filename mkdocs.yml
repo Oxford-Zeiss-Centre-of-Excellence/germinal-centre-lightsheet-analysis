@@ -1,9 +1,10 @@
-site_name: gcseg - germinal-centre segmentation
-site_description: 3D segmentation of germinal centres in light-sheet volumes; runbook, outputs, methods and roadmap.
-repo_url: https://github.com/Oxford-Zeiss-Centre-of-Excellence/Arivis-Germinal-Centre
+site_name: Germinal centre light-sheet analysis
+site_description: Count and measure germinal centres in 3D in light-sheet images of cleared spleens.
+repo_url: https://github.com/Oxford-Zeiss-Centre-of-Excellence/germinal-centre-lightsheet-analysis
 edit_uri: edit/main/docs/
 docs_dir: docs
 site_dir: site
+use_directory_urls: false      # the method page uses <img> paths that must work on GitHub and here
 
 theme:
   name: material
@@ -26,7 +27,15 @@ markdown_extensions:
   - tables
   - toc: {permalink: true}
   - pymdownx.details
-  - pymdownx.superfences
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+        - name: math
+          class: arithmatex
+          format: !!python/object/apply:pymdownx.arithmatex.arithmatex_fenced_format {kwds: {mode: generic, tag: div}}
+  - pymdownx.arithmatex: {generic: true}
   - pymdownx.highlight
   - pymdownx.inlinehilite
 
@@ -37,17 +46,21 @@ validation:
     absolute_links: warn
     unrecognized_links: warn
 
+extra_javascript:
+  - js/mathjax.js
+  - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
+
 nav:
   - Home: index.md
-  - Operations:
-      - Routine batch for a new dataset: runbook.md
-      - Datasets & deliveries: datasets.md
-      - Outputs (run folder, delivery zip): outputs.md
-      - Headless pipeline: headless.md
-  - Methods:
-      - gc_subtraction: methods/gc_subtraction.md
-      - Adding a method: adding_a_method.md
+  - Guide:
+      - 0. Install and example: guide/0-install-and-example.md
+      - 1. Prepare your data: guide/1-prepare-data.md
+      - 2. Tune the settings: guide/2-tune.md
+      - 3. Run a whole dataset: guide/3-run.md
+      - 4. Understand the results: guide/4-results.md
+  - Reproduce the paper: reproduce-paper.md
   - Reference:
-      - Legacy arivis document format: formats/arivis.md
-      - arivis front end (archived): archive.md
-  - Roadmap: roadmap.md
+      - Method: methods/gc_subtraction.md
+      - Commands: reference/commands.md
+      - Output files: reference/outputs.md
+      - Adding a method: adding_a_method.md

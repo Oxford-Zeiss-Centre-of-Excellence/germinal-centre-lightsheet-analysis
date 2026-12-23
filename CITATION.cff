@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the paper and this repository."
+title: "Germinal centre light-sheet analysis"
+type: software
+version: 0.1.0
+license: BSD-3-Clause
+repository-code: "https://github.com/Oxford-Zeiss-Centre-of-Excellence/germinal-centre-lightsheet-analysis"
+authors:
+  - given-names: "Jacky Ka Long"
+    family-names: "Ko"
+    affiliation: "Kennedy Institute of Rheumatology, NDORMS, University of Oxford"
+# TODO before release: further authors, and the paper as `preferred-citation` with its DOI (PAPER_DOI).

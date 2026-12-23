@@ -1,118 +1,107 @@
-# Arivis Germinal Centre
+# Germinal centre light-sheet analysis
 
-3D segmentation of germinal centres (GCs) in cleared, light-sheet-imaged lymphoid tissue: a reusable Python
-library (`gcseg`) with thin front ends that all share one runner, one per-sample parameter file and one output format.
+Find, count and measure **germinal centres (GCs) in 3D** in cleared spleens imaged by light-sheet microscopy.
 
-```
-                         per-sample YAML  (<sample>.gcseg.yaml, edited in GC Studio)
-                                   |
-   OME-Zarr / TIFF --> headless ---+                                 +--> ortho PNGs (GC channel + outlines)
-                                   +--> gcseg runner + method ----> run folder (labels.tif + run.json)
-   crop preview  --> GC Studio ----+      (pure functions)           +--> results, objects.csv, montage, Fiji, GIFs
-                                                                     +--> delivery zip + summary.csv
-```
+From a two-channel image stack of each spleen you get:
 
-| Front end | Package | Runs on | Use |
-|---|---|---|---|
-| **headless** | `gcseg_headless` | Linux / Windows, no GUI | batch segmentation from OME-Zarr, QA renderings ([docs/headless.md](docs/headless.md)) |
-| **GC Studio** | `gcseg_studio` | desktop (Qt) | tune a sample's parameters on a live crop preview |
-| **CLI** | `gcseg.cli` | anywhere | `gcseg list`, quick full-resolution masks for Fiji |
+- the **number of GCs**
+- the **volume of every GC**
+- the **total GC volume as a percentage of spleen volume**
+- images to check the result by eye, and files that open in Fiji
 
-The arivis Pro 4.4 front end was retired in November 2026: see [archive/arivis/](archive/arivis/README.md); its last
-working state is the tag `arivis-final`.
+![Nine planes of the example sample with GC outlines](docs/img/example_slices.png)
+
+*The example sample: nine planes through a piece of spleen. GCs (cyan outlines) are bright spots inside dark follicles.*
 
 ## How it works
 
-GCs are bright in the GC channel (ch2, green) and absent from the reference channel (ch1, red). Both channels share
-the same autofluorescence, scattering and depth shading, so the reference is used as a subtraction mask
-(method `gc_subtraction`): tissue mask, local gain-matched subtraction, background removal and local z-score, 3D
-hysteresis, then core regrowth and a shape check that keep objects blob-like. The step-by-step method, its
-parameters and known limits are in [docs/methods/gc_subtraction.md](docs/methods/gc_subtraction.md).
+GCs are bright in one channel (the GC reporter) and absent from the other (the reference). Both channels share the same
+background glow and shading, so the pipeline subtracts the matched reference from the GC channel, keeps what stands out
+from its surroundings, and removes shapes that are not blob-like. It is classical image analysis: no training data and
+no GPU needed. [Method, step by step](docs/methods/gc_subtraction.md)
 
-## Quick start: headless (OME-Zarr)
+## Install
 
-Requirements: [pixi](https://pixi.sh). On Linux, `export PIXI_FROZEN=true` keeps runs on the committed lock.
-
-```bash
-pixi run to-zarr --input data/M434F.tif               # once per sample: sharded OME-Zarr -> data/M434F/M434F.ome.zarr
-pixi run headless data/M434F/M434F.ome.zarr data/T1014F/T1014F.ome.zarr   # segment + ortho + GIFs, per sample
-```
-
-Each sample gives one run folder named by its data id, `runs/<sample>/` (a re-run replaces it), which holds
-`labels.tif`, `run.json`, **`results.txt`** (number of GCs, GC volumes, spleen volume, GC volume / spleen volume),
-`objects.csv` (volume, position and shape flag per GC), `montage/` (10 x 10 tiles, one GC each), `fiji_image.tif` +
-`fiji_labels.tif` + `fiji_roi.zip` (subsampled, calibrated, for Fiji; ROI Manager outlines per GC and slice), `ortho_green.png`, `ortho_labels.png`, `volume.gif` and
-`surfaces.gif`; `runs/summary.csv` has one row per sample, and `runs/delivery/<sample>.zip` packs all of it (plus a README) for
-collaborators. The steps are also separate tasks: `segment`, `ortho`,
-`objects`, `results`, `montage`, `fiji`, `render`, `deliver`. With no run folder given, they use the newest one.
-
-**Routine batches** (a collaborator's whole dataset): one manifest per project in `projects/`, run on kirpc602 with
-`pixi run -e headless batch projects/<project>.yaml` (resumable; per-sample status; `--publish` copies the zips to the
-collaborator's share). From the workstation: `tools/kirpc batch|status|log|qc <project>`; `tools/kirpc qc <project>`
-opens `qc.html`, one QC page over all samples against a reference batch. See [docs/runbook.md](docs/runbook.md).
-
-## Per-sample parameters
-
-Each sample has a YAML sibling next to its data: `data/M434F/M434F.ome.zarr`, `data/M434F/M434F.sis` and
-`data/M434F.tif` all map to `M434F.gcseg.yaml`. It holds the method, the channels, the true full-resolution
-calibration and only the values that differ from the method defaults, plus a capped history of edits and runs
-(`source: studio | headless | cli`; older entries also `arivis`). Unknown keys and out-of-range values are rejected.
+You need Linux or Windows and [pixi](https://pixi.sh), which installs everything else at the exact versions we used.
 
 ```bash
-pixi run gc-studio data/M434F/M434F.ome.zarr                 # tune on a live crop preview; auto-saves
-pixi run gc-studio data/X.tif --calibration 2.0 4.794 4.794   # set the voxel size (Z Y X, µm) if the file lacks it
+git clone https://github.com/Oxford-Zeiss-Centre-of-Excellence/germinal-centre-lightsheet-analysis.git
+cd germinal-centre-lightsheet-analysis
+pixi install --frozen
 ```
 
-## Tasks
+A whole spleen needs about 36 GB of memory; the example runs on a laptop.
 
-| Task | Env | What |
-|---|---|---|
-| `test` / `test-headless` | default (any) | all offline tests / library + headless only |
-| `to-zarr`, `segment`, `ortho`, `render`, `headless` | default or headless | the headless pipeline ([docs/headless.md](docs/headless.md)) |
-| `gc-studio` | default | parameter tuning GUI |
-| `gcseg list`, `gcseg run`, `preview` | default | method listing; CLI masks for Fiji |
-| `sis-inspect` | default | read-only inspector for legacy arivis `.sis` documents |
+## Try the example
 
-| Env | Python | Purpose |
-|---|---|---|
-| `default` | 3.12 | library, tests, GC Studio, headless pipeline (OME-Zarr v3, pyvista/VTK) |
-| `headless` | 3.12 | `default` without Qt/GC Studio, for servers; same solve group, so same versions |
-| `gpu` | 3.12 | `default` + cupy 13 (optional) |
-| `docs` | 3.12 | mkdocs-material: `docs-serve`, `docs-build` |
+Download `example_spleen.tif` (400 MB; **link to be added: EXAMPLE_DATA_DOI**) into a folder called `data`, then:
 
-## Repository layout
-
-```
-src/gcseg/                library: no front-end imports, Python >= 3.12
-  methods/                one module per segmentation method (gc_subtraction)
-  runner.py               slab-wise read -> bin -> method -> upsampled labels (every front end)
-  runs.py                 run folder format (labels.tif + run.json), written by every front end
-  render/                 QA from a run folder: grid sampling, ortho PNGs, rotating GIFs (pyvista)
-  io/                     TIFF / OME-Zarr stacks; read-only legacy arivis .sis reader (sis.py, arivis_doc.py)
-  ops.py, params.py, registry.py, cli.py
-src/gcseg_headless/       headless front end: OME-Zarr/TIFF -> run folder -> renderings
-src/gcseg_studio/         GC Studio + per-sample YAML (config.py)
-tests/                    lib/, headless/, studio/, fixtures/
-tools/                    TIFF -> OME-Zarr, .sis probe generator
-archive/arivis/           retired arivis Pro front end (reference only; tag arivis-final)
+```bash
+pixi run batch projects/example.yaml
 ```
 
-New methods: [docs/adding_a_method.md](docs/adding_a_method.md).
+After about a minute, open `runs/example/qc.html` in a browser. You should see 22 GCs.
+[Install and example in detail](docs/guide/0-install-and-example.md)
 
-## Documentation
+## Use your own data
 
-The docs are an MkDocs (Material) site built from `docs/`: `pixi run -e docs docs-serve` (live preview) or
-`pixi run -e docs docs-build` (strict, into `site/`). Start with the runbook and the dataset log.
+One small text file, the *project manifest*, lists your samples and settings. Every step uses it.
 
-| Doc | What it covers |
+**1. Prepare.** Copy the example manifest, fill in your folders, channels and samples, then convert one sample.
+
+```bash
+cp projects/example.yaml projects/my_project.yaml
+pixi run batch projects/my_project.yaml --only sample1 --until convert
+```
+
+[Prepare your data](docs/guide/1-prepare-data.md): file formats, channel order, voxel size
+
+**2. Tune.** Adjust the settings on a live preview until the outlines match the GCs you see.
+
+```bash
+pixi run gc-studio data/my_project/sample1/sample1.ome.zarr
+pixi run batch projects/my_project.yaml --only sample1 --until qa
+```
+
+Then copy the chosen values into the manifest so every sample uses them.
+[Tune the settings](docs/guide/2-tune.md): what to change, and in which direction
+
+**3. Run everything.** Finished samples are skipped, so you can stop and restart at any time.
+
+```bash
+pixi run batch projects/my_project.yaml
+```
+
+[Run a whole dataset](docs/guide/3-run.md): restarting, failures, servers
+
+**4. Read the results.** Start with `qc.html`, then `summary.csv`.
+
+## Where the results are
+
+Everything is in `runs/<project>/`:
+
+| Open this | To see |
 |---|---|
-| [docs/index.md](docs/index.md) | Overview, architecture, status |
-| [docs/runbook.md](docs/runbook.md) | Routine batch for a new dataset: manifest, QA, batch, delivery |
-| [docs/datasets.md](docs/datasets.md) | Datasets & deliveries log (TT26, MT26) |
-| [docs/outputs.md](docs/outputs.md) | Run folder and delivery zip contents |
-| [docs/roadmap.md](docs/roadmap.md) | Open items; planned method/preset marketplace |
-| [docs/methods/gc_subtraction.md](docs/methods/gc_subtraction.md) | Method `gc_subtraction`: steps, parameters, why, known limits |
-| [docs/headless.md](docs/headless.md) | Headless pipeline, outputs, rendering, Linux notes |
-| [docs/formats/arivis.md](docs/formats/arivis.md) | legacy arivis document format (read-only reader `pixi run sis-inspect`) |
-| [docs/adding_a_method.md](docs/adding_a_method.md) | Writing and registering a new method |
-| [archive/arivis/](archive/arivis/README.md) | retired arivis Pro front end: what it was, status, how to resurrect |
+| `qc.html` | all samples on one page, to check them by eye |
+| `summary.csv` | one row per sample: GC count, GC volume, spleen volume, GC / spleen % |
+| `<sample>/results.txt` | the same numbers for one sample, in words |
+| `<sample>/objects.csv` | one row per GC: volume, position, shape |
+| `<sample>/slices_xy.png` | outlines on single image planes |
+| `delivery/<sample>.zip` | everything for one sample, ready to share, with Fiji files |
+
+[Understand the results](docs/guide/4-results.md)
+
+## Read more
+
+| I want to | Go to |
+|---|---|
+| reproduce the numbers in the paper | [Reproduce the paper](docs/reproduce-paper.md) |
+| understand or judge the method | [Method](docs/methods/gc_subtraction.md) |
+| look up a command or an output file | [Commands](docs/reference/commands.md), [Outputs](docs/reference/outputs.md) |
+| add my own segmentation method | [Adding a method](docs/adding_a_method.md) |
+
+## Cite and reuse
+
+If you use this software, please cite the paper (**reference to be added: PAPER_DOI**) and this repository
+([CITATION.cff](CITATION.cff)). The code is released under the [BSD 3-Clause licence](LICENSE).
+Questions and problems: please open a GitHub issue.

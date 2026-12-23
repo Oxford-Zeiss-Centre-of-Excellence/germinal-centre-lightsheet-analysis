@@ -34,10 +34,10 @@ Rules of thumb
 - Numeric `Param`s need `min`/`max`; floats stay floats (int bounds give int spin boxes).
 - Binning / slab size / channel plumbing belong to the framework, not the method.
 - Methods that need whole-volume context at full resolution (no binning) can set `bin_xy=bin_z=1`
-  via `--frame`/the `adv_bin_*` sliders; if one needs tiling with overlap, extend `runner` rather
+  in the sample's `framework` settings; if one needs tiling with overlap, extend `runner` rather
   than reading files inside the method.
 
 ## Document it
 
 Each method has its own page, `docs/methods/<name>.md` (steps, parameters, why, known limits), linked from the
-README documentation table and the `nav` in `mkdocs.yml`. See [gc_subtraction](methods/gc_subtraction.md).
+README and the `nav` in `mkdocs.yml`. See [gc_subtraction](methods/gc_subtraction.md).
