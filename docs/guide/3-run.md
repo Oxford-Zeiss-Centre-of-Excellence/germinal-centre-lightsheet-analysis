@@ -26,7 +26,7 @@ The terminal prints each step. `runs/my_project/batch_status.csv` has one line p
 | Situation | What to do |
 |---|---|
 | the run was interrupted, or a sample failed | fix the cause and run the same command; completed samples are skipped |
-| you changed the settings of a finished sample | `pixi run batch projects/my_project.yaml --only sample1 --force` |
+| you changed the settings of a finished sample ([how](2-tune.md#use-the-settings-for-all-samples)) | `pixi run batch projects/my_project.yaml --only sample1 --force` |
 | you added samples | add them to the manifest and run the same command |
 | you want results copied to a shared folder | set `deliver_to: /path/to/folder` in the manifest and add `--publish` |
 

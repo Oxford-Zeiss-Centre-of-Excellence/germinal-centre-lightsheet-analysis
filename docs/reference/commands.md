@@ -27,7 +27,7 @@ Optional manifest keys, in addition to [those in the guide](../guide/1-prepare-d
 
 | Command | Does |
 |---|---|
-| `pixi run gc-studio <image>` | tune one sample on a live preview |
+| `pixi run gc-studio <image>` | browse one sample and edit its settings ([limits of its preview](../guide/2-tune.md#optional-gc-studio)) |
 | `pixi run sweep <manifest> --grid name=v1,v2 [--only ID ...]` | compare settings side by side |
 | `pixi run gcseg list` | list methods and all their parameters |
 

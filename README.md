@@ -56,14 +56,14 @@ pixi run batch projects/my_project.yaml --only sample1 --until convert
 
 [Prepare your data](docs/guide/1-prepare-data.md): file formats, channel order, voxel size
 
-**2. Tune.** Adjust the settings on a live preview until the outlines match the GCs you see.
+**2. Tune.** Check the outlines on that sample. If they do not match the GCs you see, compare other values side by side.
 
 ```bash
-pixi run gc-studio data/my_project/sample1/sample1.ome.zarr
 pixi run batch projects/my_project.yaml --only sample1 --until qa
+pixi run sweep projects/my_project.yaml --only sample1 --grid seed=4,5,6
 ```
 
-Then copy the chosen values into the manifest so every sample uses them.
+Put the values you choose into the manifest so every sample uses them.
 [Tune the settings](docs/guide/2-tune.md): what to change, and in which direction
 
 **3. Run everything.** Finished samples are skipped, so you can stop and restart at any time.

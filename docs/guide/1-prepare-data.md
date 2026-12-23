@@ -74,7 +74,7 @@ that sample and run the same command again; the image is not converted twice.
   - {id: sample1, group: control, source: sample1.tif, calibration_um: [2.0, 4.794, 4.794]}
 ```
 
-**Channel order.** If GCs and reference are swapped, the result is meaningless. You will see it immediately in the
-preview of the next step: the GC channel shows compact bright spots inside dark follicles.
+**Channel order.** If GCs and reference are swapped, the result is meaningless. You will see it in the images of the
+next step: the GC channel shows compact bright spots inside dark follicles.
 
 Next: [2. Tune the settings](2-tune.md)
