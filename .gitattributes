@@ -1,4 +1,1 @@
 * text=auto
-# generated artefacts: byte-exact (tests compare them with the generator output)
-adapters/arivis/scripts/*.py text eol=lf
-*.zpipeline binary

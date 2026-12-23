@@ -1,4 +1,4 @@
-"""Image stack sources for the CLI / notebooks (legacy arivis .sis planes: gcseg.io.sis).
+"""Image stack sources (ImageJ TIFF, OME-Zarr).
 
 A source exposes: shape (Z, Y, X), n_channels, voxel_um (z, y, x), read_slab(ch, z0, z1).
 Requires the optional extras: tifffile (TIFF) and zarr>=3 (OME-Zarr, Python >=3.11).
@@ -35,7 +35,7 @@ class TiffStack:
 
 
 class ZarrStack:
-    """OME-Zarr (NGFF 0.5, axes t,c,z,y,x) written by tools/tiff_to_zarr.py. `level` k = 2^k binned."""
+    """OME-Zarr (NGFF 0.5, axes t,c,z,y,x) written by gcseg_headless.to_zarr. `level` k = 2^k binned."""
 
     def __init__(self, path, level=0):
         import zarr

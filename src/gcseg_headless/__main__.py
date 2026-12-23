@@ -15,8 +15,8 @@
     python -m gcseg_headless sweep projects/<project>.yaml --only ID ... --grid seed=4,5 --grid min_vol_um3=1e5,3e5
     python -m gcseg_headless batch projects/<project>.yaml [--only ID ...] [--until convert|segment|qa] [--publish]
 
-RUN defaults to the newest folder in runs/; DATA defaults to the run's own source (headless runs). arivis runs do
-not know their document path: pass --raw (TIFF or OME-Zarr of the same sample). Outputs go into the run folder.
+RUN defaults to the newest folder in runs/; DATA defaults to the run's own source (override with
+--raw: TIFF or OME-Zarr of the same sample). Outputs go into the run folder.
 """
 import argparse
 import json
@@ -36,7 +36,7 @@ def _run_and_raw(a):
         meta = json.load(f)
     raw = a.raw or meta.get("source")
     if not raw:
-        raise SystemExit("%s has no source (arivis run?): pass --raw data/<sample>.tif or .ome.zarr" % run)
+        raise SystemExit("%s has no source: pass --raw data/<sample>.tif or .ome.zarr" % run)
     title = meta.get("sample") or os.path.basename(raw.rstrip("/\\")).split(".")[0]
     return run, raw, title
 
@@ -140,7 +140,7 @@ def cmd_batch(a):
 def main(argv=None):
     if argv is None:
         argv = sys.argv[1:]
-    if argv[:1] == ["to-zarr"]:                       # own argparse (also used by tools/tiff_to_zarr.py)
+    if argv[:1] == ["to-zarr"]:                       # own argparse
         from .to_zarr import main as to_zarr_main
         to_zarr_main(argv[1:])
         return 0
@@ -149,7 +149,7 @@ def main(argv=None):
 
     def seg_args(p):
         p.add_argument("data", nargs="+", help=".ome.zarr (or ImageJ ZCYX .tif) per sample")
-        p.add_argument("--level", type=int, help="OME-Zarr level to analyse (default 1 = arivis 50%% grid)")
+        p.add_argument("--level", type=int, help="OME-Zarr level to analyse (default 1 = 2x binned)")
         p.add_argument("--bin", type=int, help="extra binning (default: YAML; TIFF 2)")
 
     def run_args(p):

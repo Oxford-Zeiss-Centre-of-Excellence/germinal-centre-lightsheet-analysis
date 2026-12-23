@@ -1,15 +1,15 @@
 """Run folders: the one output format every front end writes and every QA renderer reads.
 
     runs/<sample>/      one folder per sample (data id); a re-run replaces it. Runs whose sample is unknown
-                        (arivis without a config) fall back to runs/<YYYYmmdd-HHMMSS>_<method>/.
+                        fall back to runs/<YYYYmmdd-HHMMSS>_<method>/.
         labels.tif     analysis-grid labels (z, y, x), uint16 (uint32 above 65534 objects), zlib
         run.json       method, n_objects, voxel_um_zyx, bin_factors_zyx, input_voxel_um_zyx, input_bounds,
                        channels_0based, method_params, framework, time, front_end [, source, source_level, sample]
 
-`input_bounds` are inclusive voxel indices of the analysed input grid (arivis Input ROI / OME-Zarr level grid),
+`input_bounds` are inclusive voxel indices of the analysed input grid (e.g. an OME-Zarr level),
 `input_voxel_um_zyx` its voxel size. With these, a renderer maps the labels back onto any copy of the raw data
-(full-resolution TIFF or another pyramid level). `source` (headless runs) is the analysed file; arivis cannot see
-its document path, so arivis runs need `--raw`.
+(full-resolution TIFF or another pyramid level). `source` is the analysed file; a run folder without it
+needs `--raw`.
 """
 import glob
 import json

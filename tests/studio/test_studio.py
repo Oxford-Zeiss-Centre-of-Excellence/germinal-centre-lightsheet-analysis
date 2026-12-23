@@ -11,9 +11,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 
 
 def test_sibling_path_rules():
-    assert sibling_path("d/M434F/M434F.sis").endswith(os.path.join("M434F", "M434F.gcseg.yaml"))
-    assert sibling_path("d/M434F.tif").endswith("M434F.gcseg.yaml")
-    assert sibling_path("d/M434F.ome.zarr").endswith("M434F.gcseg.yaml")
+    assert sibling_path("d/S1/S1.ome.zarr").endswith(os.path.join("S1", "S1.gcseg.yaml"))
+    assert sibling_path("d/S1.tif").endswith("S1.gcseg.yaml")
 
 
 def test_yaml_roundtrip_stores_only_differences(tmp_path):
@@ -40,7 +39,7 @@ def test_unknown_or_out_of_range_values_are_rejected(tmp_path):
 def test_calibration_scales_to_any_view(tmp_path):
     c = SampleConfig(str(tmp_path / "c.gcseg.yaml")).set_data((1804, 2, 2560, 2160), (2.0, 4.794, 4.794))
     assert c.voxel_for((1804, 2560, 2160)) == (2.0, 4.794, 4.794)
-    z, y, x = c.voxel_for((902, 1280, 1080))                                       # arivis Input ROI 50 %
+    z, y, x = c.voxel_for((902, 1280, 1080))                                       # pyramid level 1
     assert (round(z, 3), round(y, 3), round(x, 3)) == (4.0, 9.588, 9.588)
 
 
@@ -53,13 +52,17 @@ def test_history_is_capped_and_save_is_atomic(tmp_path):
     assert not os.path.exists(c.path + ".tmp")
 
 
-def test_preview_engine_on_gold_standard_sis():
-    from gcseg_studio.preview import LocalSource, default_crop, run_preview
-    src = LocalSource(os.path.join(ROOT, "tests", "fixtures", "sis_probe", "sis_probe.sis"))
-    assert src.shape == (3, 2, 1700, 1500)
-    crop = default_crop(src.shape, 128, 3)
-    a = src.read(0, *crop)
-    assert a.shape == (3, 128, 128) and a[0, 0, 0] == crop[4] + 1                  # probe ch0 encodes x + 1
+def test_preview_source_reads_a_tiff_crop(tmp_path):
+    import tifffile
+    from gcseg_studio.preview import LocalSource, default_crop
+    a = np.random.RandomState(0).randint(0, 4000, (5, 2, 40, 50)).astype(np.uint16)
+    p = str(tmp_path / "S.tif")
+    tifffile.imwrite(p, a, imagej=True, resolution=(1 / 4.8, 1 / 4.8),
+                     metadata={"spacing": 2.0, "unit": "micron", "axes": "ZCYX"})
+    src = LocalSource(p)
+    assert src.shape == a.shape and np.allclose(src.voxel_um, (2.0, 4.8, 4.8), rtol=1e-4)
+    z0, z1, y0, y1, x0, x1 = crop = default_crop(src.shape, 16, 3)
+    np.testing.assert_array_equal(src.read(1, *crop), a[z0:z1, 1, y0:y1, x0:x1])
 
 
 QT_CHILD = """

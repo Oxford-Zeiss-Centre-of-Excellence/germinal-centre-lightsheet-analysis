@@ -1,4 +1,4 @@
-"""Declarative parameter / channel-role specs. Front-ends (CLI, arivis, napari...) build their
+"""Declarative parameter / channel-role specs. Front-ends (headless, GC Studio, CLI) build their
 UIs from these; methods never import any front-end."""
 from dataclasses import dataclass
 from typing import Any, Optional
@@ -65,11 +65,11 @@ class Role:
 
 # Parameters owned by the framework, not by a method: analysis-grid binning + transfer size.
 FRAMEWORK_PARAMS = (
-    Param("bin_xy", 1, "Extra XY binning inside the script (1 = none). Prefer Input ROI > Scaling in the pipeline: it shrinks what arivis has to send.", 1, 16, True, "Bin XY", "x"),
-    Param("bin_z", 1, "Extra Z binning inside the script (1 = none).", 1, 16, True, "Bin Z", "x"),
+    Param("bin_xy", 1, "Extra XY binning of the analysis grid (1 = none).", 1, 16, True, "Bin XY", "x"),
+    Param("bin_z", 1, "Extra Z binning of the analysis grid (1 = none).", 1, 16, True, "Bin Z", "x"),
     Param("slab_z", 64, "Planes per read/write transfer (memory vs speed).", 2, 1024, True, "Planes per transfer", "planes"),
     Param("use_gpu", 1, "1 = use an NVIDIA GPU (cupy) when available, else CPU; 0 = CPU only. Results are the same.", 0, 1, True, "Use GPU", "0 or 1"),
     Param("workers", 0, "Worker threads for CPU-heavy steps (0 = auto: all cores).", 0, 256, True, "Worker threads", "threads"),
-    Param("voxel_xy_um", 0.0, "Override XY voxel size (0 = use the image calibration, the normal case; verify it in arivis).", 0.0, 100.0, True, "Voxel XY override", "um"),
+    Param("voxel_xy_um", 0.0, "Override XY voxel size (0 = use the image calibration, the normal case).", 0.0, 100.0, True, "Voxel XY override", "um"),
     Param("voxel_z_um", 0.0, "Override Z voxel size (0 = use the image calibration).", 0.0, 100.0, True, "Voxel Z override", "um"),
 )

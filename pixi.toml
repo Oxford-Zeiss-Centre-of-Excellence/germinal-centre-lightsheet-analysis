@@ -3,7 +3,6 @@ name = "gcseg"
 channels = ["conda-forge"]
 platforms = ["win-64", "linux-64"]
 
-# Python 3.12 everywhere. The retired arivis Pro 4.4 front end needed 3.8; its frozen env is archive/arivis/env/.
 # Base deps: library, CLI, tests. All non-docs envs share one solve group, so `default`, `headless` and `gpu`
 # resolve to the same versions of the packages they have in common.
 [dependencies]
@@ -25,8 +24,6 @@ gcseg = { path = ".", editable = true }
 test = "python -m pytest -q tests"
 gcseg = "python -m gcseg"
 preview = "python -m gcseg run --bin 4 --no-fullres --tag preview"
-# read-only inspector for legacy arivis .sis documents (gcseg.io.arivis_doc)
-sis-inspect = "python -m gcseg.io.arivis_doc"
 
 # ---- GC Studio (PyQt5)
 [feature.studio.dependencies]

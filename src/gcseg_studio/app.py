@@ -1,13 +1,13 @@
 """GC Studio: per-data parameter editor with a quick preview (PyQt5). Light Fusion theme.
 
-    pixi run gc-studio data/M434F/M434F.sis          # also .tif / .ome.zarr
+    pixi run gc-studio data/sample1/sample1.ome.zarr          # also .tif
 Every change auto-saves to the data's sibling YAML (gcseg_studio.config).
 """
 import os
 import sys
 
 # Import the numeric stack (MKL/LAPACK DLLs) BEFORE PyQt5: importing Qt first changes the Windows DLL search order,
-# after which scipy.linalg (pulled in by scikit-image) dies with 0xC06D007F. See archive/arivis/docs/arivis_gotchas.md 15.
+# after which scipy.linalg (pulled in by scikit-image) dies with 0xC06D007F.
 import numpy as np  # noqa: E402
 import scipy.linalg  # noqa: E402,F401
 import skimage.measure  # noqa: E402,F401

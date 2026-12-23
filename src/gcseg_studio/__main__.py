@@ -1,4 +1,4 @@
-"""pixi run gc-studio <data.sis|.tif|.ome.zarr> [--method gc_subtraction]"""
+"""pixi run gc-studio <data.tif|.ome.zarr> [--method gc_subtraction]"""
 import argparse
 import os
 import sys
@@ -12,7 +12,7 @@ def main(argv=None):
     ap.add_argument("data")
     ap.add_argument("--method", default="gc_subtraction")
     ap.add_argument("--calibration", nargs=3, type=float, metavar=("Z_UM", "Y_UM", "X_UM"),
-                    help="true full-resolution voxel size, stored in the YAML (e.g. for an uncalibrated .sis)")
+                    help="true full-resolution voxel size, stored in the YAML (e.g. for an uncalibrated TIFF)")
     a = ap.parse_args(argv)
     from .app import edit
     src = LocalSource(a.data)

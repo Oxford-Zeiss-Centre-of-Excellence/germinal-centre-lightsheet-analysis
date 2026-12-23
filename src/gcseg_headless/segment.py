@@ -1,7 +1,6 @@
 """Segment one sample from its OME-Zarr (or TIFF) with the parameters of its per-sample YAML.
 
-The analysis grid defaults to OME-Zarr level 1 (2x binned in z, y, x): the grid the validated arivis runs used
-(Input ROI scaling 50 %). A TIFF has only full resolution, so it is binned 2x by default instead.
+The analysis grid defaults to OME-Zarr level 1 (2x binned in z, y, x). A TIFF has only full resolution, so it is binned 2x by default instead.
 """
 import os
 import time

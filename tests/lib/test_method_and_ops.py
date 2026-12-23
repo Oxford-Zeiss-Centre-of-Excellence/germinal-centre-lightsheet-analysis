@@ -109,7 +109,7 @@ def test_max_volume_drops_large_objects(phantom):
 
 
 def test_stale_excess_fraction_thresholds_are_refused_in_zscore_mode(phantom):
-    """Regression (T1014F, arivis): a pipeline saved before the contrast mode existed kept Seed 0.5 / Grow 0.3; with the
+    """Regression: parameters saved before the contrast mode existed kept Seed 0.5 / Grow 0.3; with the
     new z-score default that segmented nearly all tissue. It must fail loudly instead."""
     with pytest.raises(ValueError, match="z-score"):
         _run(phantom, seed=0.5, grow=0.3)                     # contrast_sigma_um default 150

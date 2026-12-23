@@ -2,7 +2,6 @@
 
 A *source* exposes `shape` (z, c, y, x), `voxel_um` (z, y, x) and `read(channel, z0, z1, y0, y1, x0, x1)`.
 """
-import os
 import time
 
 import numpy as np
@@ -12,38 +11,18 @@ from gcseg import get_method, ops
 
 
 class LocalSource(object):
-    """TIFF (ImageJ ZCYX), OME-Zarr (headless env) or a legacy arivis .sis (decoded directly from disk, read-only)."""
+    """TIFF (ImageJ ZCYX) or OME-Zarr."""
 
     def __init__(self, path):
+        from gcseg.io import open_stack
         self.path = path
-        low = path.lower().rstrip("\\/")
-        if low.endswith(".sis"):
-            from gcseg.io.sis import SisPlaneReader
-            self._sis = SisPlaneReader(path)
-            self.shape = self._sis.shape
-            hdr = self._sis.doc.header()["scopes"][0].get("pixel_size_um", {})
-            self.voxel_um = (hdr.get("depth", 1.0), hdr.get("height", 1.0), hdr.get("width", 1.0))
-            self._cache = {}
-        else:
-            from gcseg.io import open_stack
-            self._st = open_stack(path)
-            z, y, x = self._st.shape
-            self.shape = (z, self._st.n_channels, y, x)
-            self.voxel_um = tuple(self._st.voxel_um)
-            self._sis = None
+        self._st = open_stack(path)
+        z, y, x = self._st.shape
+        self.shape = (z, self._st.n_channels, y, x)
+        self.voxel_um = tuple(self._st.voxel_um)
 
     def read(self, ch, z0, z1, y0, y1, x0, x1):
-        if self._sis is None:
-            return np.asarray(self._st.read_slab(ch, z0, z1))[:, y0:y1, x0:x1]
-        planes = []
-        for z in range(z0, z1):
-            key = (ch, z)
-            if key not in self._cache:
-                if len(self._cache) > 64:
-                    self._cache.clear()
-                self._cache[key] = self._sis.read_plane(z, ch)
-            planes.append(self._cache[key][y0:y1, x0:x1])
-        return np.stack(planes)
+        return np.asarray(self._st.read_slab(ch, z0, z1))[:, y0:y1, x0:x1]
 
 
 class ArrayReaderSource(object):

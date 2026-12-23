@@ -71,7 +71,7 @@ def deliver(run_dir, raw=None, out_dir=None, log=None):
         meta = json.load(f)
     raw = raw or meta.get("source")
     if not raw:
-        raise SystemExit("%s has no source (arivis run?): pass --raw data/<sample>.tif or .ome.zarr" % run_dir)
+        raise SystemExit("%s has no source: pass --raw data/<sample>.tif or .ome.zarr" % run_dir)
     _ensure(run_dir, raw, log)
     sample = meta.get("sample") or os.path.basename(os.path.abspath(run_dir))
     root = os.path.dirname(os.path.abspath(run_dir))

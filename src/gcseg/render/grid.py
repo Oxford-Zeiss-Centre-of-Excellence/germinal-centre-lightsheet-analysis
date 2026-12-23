@@ -5,7 +5,7 @@ import numpy as np
 def raw_index(n, start, step_input, input_um, raw_um, raw_n):
     """Raw index of label-grid positions 0..n-1. The label grid starts at `start` in the analysed input grid (crop
     offset, in input voxels), each label voxel spans `step_input` input voxels, and one input voxel is
-    input_um / raw_um raw voxels (arivis Input ROI scaling, or a different OME-Zarr level)."""
+    input_um / raw_um raw voxels (e.g. a different OME-Zarr level)."""
     r = (start + (np.arange(n) + 0.5) * step_input) * (input_um / raw_um)
     return np.clip(r.astype(int), 0, raw_n - 1)
 

@@ -40,7 +40,7 @@ def cmd_list(_):
 
 
 def _write_tiff_stream(path, shape, slabs, voxel_um, dtype=np.uint8):
-    """Slab-wise write into a memory-mapped ImageJ BigTIFF (Fiji/arivis readable)."""
+    """Slab-wise write into a memory-mapped ImageJ BigTIFF (Fiji readable)."""
     import tifffile
     mm = tifffile.memmap(path, shape=shape, dtype=dtype, bigtiff=True, imagej=True,
                          resolution=(1.0 / voxel_um[2], 1.0 / voxel_um[1]),

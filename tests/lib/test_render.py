@@ -1,4 +1,4 @@
-"""Run-folder format + ortho renderer from a TIFF raw (runs in the py3.8 arivis env too, no zarr/pyvista needed)."""
+"""Run-folder format + ortho renderer from a TIFF raw (no zarr/pyvista needed)."""
 import os
 
 import numpy as np

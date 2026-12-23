@@ -1,8 +1,7 @@
 """Per-data parameter file: a YAML sibling of the data, the single source of a sample's method parameters.
 
-    data/M434F/M434F.sis   ->  data/M434F/M434F.gcseg.yaml
-    data/M434F.tif         ->  data/M434F.gcseg.yaml
-    data/M434F.ome.zarr    ->  data/M434F.gcseg.yaml
+    data/sample1/sample1.ome.zarr  ->  data/sample1/sample1.gcseg.yaml
+    data/sample1.tif               ->  data/sample1.gcseg.yaml
 
 Content (human-editable; written by GC Studio, read by every front-end):
 
@@ -16,7 +15,7 @@ Content (human-editable; written by GC Studio, read by every front-end):
     calibration_um: [2.0, 4.794, 4.794]   # TRUE full-resolution voxel (z, y, x); overrides a wrong/missing file calibration
     data_shape: [1804, 2, 2560, 2160]     # full-resolution (z, c, y, x); lets scaled views derive their voxel size
     history:           # appended automatically, newest last (kept to the last 50)
-      - {time: ..., event: run|save, source: studio|arivis|cli, n_objects: ...}
+      - {time: ..., event: run|save, source: studio|headless|batch, n_objects: ...}
 
 Missing keys fall back to the method defaults; unknown keys raise (typos must not be silently ignored).
 Writes are atomic (temp file + replace), so a crash never leaves a half-written file.
@@ -34,7 +33,7 @@ MAX_HISTORY = 50
 
 def sibling_path(data_path):
     p = os.path.abspath(data_path).rstrip("\\/")
-    for ext in (".ome.zarr", ".zarr", ".ome.tif", ".ome.tiff", ".tif", ".tiff", ".sis"):
+    for ext in (".ome.zarr", ".zarr", ".ome.tif", ".ome.tiff", ".tif", ".tiff"):
         if p.lower().endswith(ext):
             return p[:-len(ext)] + SUFFIX
     return os.path.splitext(p)[0] + SUFFIX
@@ -94,7 +93,7 @@ class SampleConfig(object):
 
     def voxel_for(self, shape_zyx, reported_voxel_um=None):
         """Voxel size (z, y, x) um for data of `shape_zyx`: the stored full-resolution calibration scaled by
-        data_shape / shape (works for any scaled view, e.g. arivis Input ROI at 50 %). Falls back to `reported`."""
+        data_shape / shape (works for any scaled view, e.g. a binned pyramid level). Falls back to `reported`."""
         cal, full = self.data.get("calibration_um"), self.data.get("data_shape")
         if not cal:
             return tuple(reported_voxel_um) if reported_voxel_um else None

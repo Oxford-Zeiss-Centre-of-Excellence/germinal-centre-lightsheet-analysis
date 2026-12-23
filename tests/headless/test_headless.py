@@ -16,7 +16,7 @@ VOX = (2.0, 4.8, 4.8)                       # level 0 of the phantom zarr; level
 
 
 def write_ome_zarr(path, chans, voxel_um, levels=2):
-    """Minimal OME-Zarr 0.5 like tools/tiff_to_zarr.py (axes t,c,z,y,x, 2x pyramid by striding)."""
+    """Minimal OME-Zarr 0.5 like gcseg_headless.to_zarr (axes t,c,z,y,x, 2x pyramid by striding)."""
     g = zarr.open_group(path, mode="w", zarr_format=3)
     data = np.stack(chans)[None]
     ds = []

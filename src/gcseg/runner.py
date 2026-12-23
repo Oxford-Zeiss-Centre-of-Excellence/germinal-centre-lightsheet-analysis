@@ -1,7 +1,7 @@
 """Front-end-agnostic orchestration: slab-wise read -> bin -> method -> slab-wise upsampled labels.
 
 A front-end only supplies `read_slab(channel_index_0based, z0, z1) -> (z, y, x) array` (and a
-sink for the label slabs). arivis, the CLI and notebooks all share this code path."""
+sink for the label slabs). The headless pipeline, the CLI and notebooks all share this code path."""
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -31,8 +31,8 @@ def segment_binned(method_name, full_shape, voxel_full_um, read_slab, channels, 
 
     channels: {role: channel index (0-based)}. progress(percent 0-100) covers the first 70 %;
     the caller owns 70-100 % (writing). log(str) is an optional diagnostics sink. Returns (labels_binned, factors).
-    parallel_reads: read_slab may be called from several threads at once (OME-Zarr / TIFF files; NOT the arivis
-    IPC connection). Binned slabs are written straight into the preallocated volumes either way.
+    parallel_reads: read_slab may be called from several threads at once (true for OME-Zarr / TIFF
+    files). Binned slabs are written straight into the preallocated volumes either way.
     """
     method = get_method(method_name)
     mp = method.validate(params)
