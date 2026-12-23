@@ -14,6 +14,11 @@ From a two-channel image stack of each spleen you get:
 *One whole mouse spleen in 3D. Left: the GC channel. Right: the 858 GCs the pipeline found, each in its own
 colour.*
 
+![The same spleen in 2D: one image plane without and with GC outlines, and close-ups of the 30 largest GCs](docs/img/spleen_check_2d.png)
+
+*Checking the same spleen in 2D. Top: part of one image plane, without and with the GC outlines. Bottom: the 30 largest
+GCs, each with its outline, number and volume ("scaled" = shrunk to fit). The pipeline makes these images for every sample.*
+
 ## How it works
 
 GCs are bright in one channel (the GC reporter) and absent from the other (the reference). Both channels share the same
