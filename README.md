@@ -9,13 +9,10 @@ From a two-channel image stack of each spleen you get:
 - the **total GC volume as a percentage of spleen volume**
 - images to check the result by eye, and files that open in Fiji
 
-<p align="center">
-  <img src="docs/img/example_surfaces.gif" height="380" alt="Rotating 3D view of the example sample, each detected GC in its own colour">
-  <img src="docs/img/example_montage.png" height="380" alt="Close-ups of the 20 largest GCs with their outlines and volumes">
-</p>
+![Rotating 3D views of a whole spleen: the GC channel on the left, the detected GCs on the right](docs/img/spleen_3d.gif)
 
-*The example sample. Left: detected GCs in 3D, one colour each, inside the GC channel (green). Right: close-ups of the 20
-largest GCs with their outline (cyan), number and volume.*
+*One whole mouse spleen in 3D. Left: the GC channel. Right: the 858 GCs the pipeline found, each in its own
+colour.*
 
 ## How it works
 
