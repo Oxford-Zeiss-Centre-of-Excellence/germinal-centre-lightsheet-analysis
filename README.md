@@ -1,6 +1,6 @@
-# Germinal centre light-sheet analysis
+# Germinal centre lightsheet analysis
 
-Find, count and measure **germinal centres (GCs) in 3D** in cleared spleens imaged by light-sheet microscopy.
+Find, count and measure **germinal centres (GCs) in 3D** in cleared spleens imaged by lightsheet microscopy.
 
 From a two-channel image stack of each spleen you get:
 
@@ -9,9 +9,13 @@ From a two-channel image stack of each spleen you get:
 - the **total GC volume as a percentage of spleen volume**
 - images to check the result by eye, and files that open in Fiji
 
-![Nine planes of the example sample with GC outlines](docs/img/example_slices.png)
+<p align="center">
+  <img src="docs/img/example_surfaces.gif" height="380" alt="Rotating 3D view of the example sample, each detected GC in its own colour">
+  <img src="docs/img/example_montage.png" height="380" alt="Close-ups of the 20 largest GCs with their outlines and volumes">
+</p>
 
-*The example sample: nine planes through a piece of spleen. GCs (cyan outlines) are bright spots inside dark follicles.*
+*The example sample. Left: detected GCs in 3D, one colour each, inside the GC channel (green). Right: close-ups of the 20
+largest GCs with their outline (cyan), number and volume.*
 
 ## How it works
 
