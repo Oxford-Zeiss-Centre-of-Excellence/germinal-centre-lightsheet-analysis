@@ -186,6 +186,8 @@ the removed volume was the ribbons, not real GCs.
 
 ## Known limits
 
+- Neighbouring GCs that touch can be counted as one object, and not all of these are flagged. This lowers the count and
+  raises the largest volumes, but hardly changes the total GC volume. Check the largest objects in `montage/`.
 - A few very small GCs (< ~50 µm across) that are part of a non-compact object can be lost in step 8.
 - A few bead-sized objects can remain along a bright tissue rim.
 - Faint GCs in dark follicles may need a lower seed: some real GCs only reach z ≈ 3–4 and are never seeded at 5.
