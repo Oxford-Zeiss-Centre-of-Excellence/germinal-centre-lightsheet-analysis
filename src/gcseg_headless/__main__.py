@@ -1,6 +1,6 @@
 """Headless pipeline: segment from OME-Zarr, then QA renderings, all without a GUI.
 
-    python -m gcseg_headless segment data/M434F/M434F.ome.zarr [--level 1] [--bin N]
+    python -m gcseg_headless segment data/sample1/sample1.ome.zarr [--level 1] [--bin N]
     python -m gcseg_headless ortho  [RUN] [--raw DATA]               # ortho_green.png, ortho_labels.png
     python -m gcseg_headless render [RUN] [--raw DATA] [--modes volume,surfaces] [--frames 72] [--size 600x900]
     python -m gcseg_headless slices [RUN] [--raw DATA] [--n 9]        # slices_xy.png + slices/: XY planes + outlines
@@ -201,7 +201,7 @@ def main(argv=None):
     p.add_argument("--box-um", type=float, default=400.0, help="montage tile box size in um (default 400)")
     p.set_defaults(fn=cmd_all)
     p = sub.add_parser("qc", help="qc.html: one QC page for all run folders under a runs root (project)")
-    p.add_argument("root", help="runs root (e.g. /mnt/Data/kko/gcseg/runs/MT26_flu) or a project manifest .yaml")
+    p.add_argument("root", help="runs root (e.g. runs/my_project) or a project manifest .yaml")
     p.add_argument("--reference", nargs="*", help="summary.csv of earlier batches: highlight values outside their range")
     p.set_defaults(fn=cmd_qc)
     sub.add_parser("to-zarr", help="convert an ImageJ .tif or a per-(C,Z) OME-TIFF slice folder to OME-Zarr")

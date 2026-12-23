@@ -1,12 +1,12 @@
 """Convert light-sheet data to a sharded OME-Zarr v3 (OME-NGFF 0.5) with a 2x pyramid.
 
-    python -m gcseg_headless to-zarr --input data/M434F.tif                 # -> data/M434F/M434F.ome.zarr
+    python -m gcseg_headless to-zarr --input data/sample1.tif               # -> data/sample1/sample1.ome.zarr
     python -m gcseg_headless to-zarr --input <slice folder> --output X.ome.zarr
 
 Inputs:
-  * ImageJ ZCYX TIFF (one file per sample; the TT26 batch).
+  * ImageJ ZCYX TIFF (one file per sample).
   * Slice folder: one OME-TIFF per (channel, z) as written by the UltraII / ImSpector, file names containing
-    `_C<cc>_` and `Z<zzzz>` (the MT26 batch). Voxel size from the OME-XML PhysicalSize of the first file.
+    `_C<cc>_` and `Z<zzzz>`. Voxel size from the OME-XML PhysicalSize of the first file.
 Output axes t,c,z,y,x; level k = 2^k binned in z,y,x. Written to <out>.tmp and renamed when complete, so an
 existing <out> is always a finished conversion (the batch runner relies on that to resume).
 """

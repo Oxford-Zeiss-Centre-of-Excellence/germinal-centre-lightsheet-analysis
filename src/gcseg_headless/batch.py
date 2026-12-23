@@ -1,22 +1,22 @@
 """Routine batch: one project manifest -> OME-Zarr -> segmentation + QA + delivery zips -> collaborator folder.
 
-    python -m gcseg_headless batch projects/MT26_flu.yaml                  # every sample, resumable
-    python -m gcseg_headless batch projects/MT26_flu.yaml --only RM-1034f   # QA one sample first
-    python -m gcseg_headless batch projects/MT26_flu.yaml --until convert  # just the (I/O-bound) conversions
-    python -m gcseg_headless batch projects/MT26_flu.yaml --publish        # copy zips + summary to deliver_to
+    python -m gcseg_headless batch projects/my_project.yaml                  # every sample, resumable
+    python -m gcseg_headless batch projects/my_project.yaml --only sample1   # QA one sample first
+    python -m gcseg_headless batch projects/my_project.yaml --until convert  # just the (I/O-bound) conversions
+    python -m gcseg_headless batch projects/my_project.yaml --publish        # copy zips + summary to deliver_to
 
 Manifest (YAML; relative paths are relative to the repo root):
-    project: MT26_flu
+    project: my_project
     source_root: /path/to/raw          # each sample's `source` is relative to it
-    data_root: /mnt/Data/.../MT26_flu  # <id>/<id>.ome.zarr + <id>.gcseg.yaml are written here
-    runs_root: runs/MT26_flu           # run folders, summary.csv, delivery/
-    deliver_to: /path/on/RFS           # --publish copies the deliveries + summary.csv here
+    data_root: data/my_project         # <id>/<id>.ome.zarr + <id>.gcseg.yaml are written here
+    runs_root: runs/my_project         # run folders, summary.csv, delivery/
+    deliver_to: /path/to/share         # --publish copies the deliveries + summary.csv here
     publish_as: folders                # folders = one unpacked folder per sample; zip (default) = the zips
-    qc_reference: [/.../runs/TT26/summary.csv]   # optional: qc.html highlights values outside these batches' range
+    qc_reference: [runs/earlier_project/summary.csv]   # optional: qc.html highlights values outside these batches' range
     channels: {gc: 2, ref: 1}          # 1-based, written into new sample YAMLs
     params: {seed: 4.0}                # method parameters for new sample YAMLs
     samples:
-      - {id: RM-1034c, group: TATO, source: <folder or .tif>, calibration_um: [2.0, 4.794, 4.794]}  # optional
+      - {id: sample1, group: control, source: <folder or .tif>, calibration_um: [2.0, 4.794, 4.794]}  # optional
 
 Resuming: a finished OME-Zarr is never re-converted; a sample whose run folder already has its delivery zip is
 skipped unless --force. An existing sample YAML is never overwritten (tuned parameters win over the manifest).
@@ -49,7 +49,9 @@ def load_manifest(path):
     dup = sorted(set(i for i in ids if ids.count(i) > 1))
     if dup:
         raise SystemExit("%s: duplicate sample ids %s" % (path, dup))
-    m["data_root"], m["runs_root"] = _abs(m["data_root"]), _abs(m["runs_root"])
+    for k in ("source_root", "data_root", "runs_root", "deliver_to"):
+        if m.get(k):
+            m[k] = _abs(m[k])
     return m
 
 

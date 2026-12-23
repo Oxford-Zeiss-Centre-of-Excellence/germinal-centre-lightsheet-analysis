@@ -3,7 +3,7 @@
     excess = (gc - b_gc) - k_local * (ref - b_ref)       k_local = local gain ch2/ch1 fitted on reference-bright tissue
     feature = excess / local GC-channel tissue level     (unitless "excess fraction", ~0 outside GCs)
     feature -= masked local mean of the feature           (removes broad diffuse ch2 haze, e.g. the central
-                                                           cavity of the T1014F sample; compact GC peaks are excluded
+                                                           cavity of a spleen; compact GC peaks are excluded
                                                            from that mean, so they survive). Limit: haze with an
                                                            abrupt edge can leave thin rim objects along that edge.
 
@@ -31,7 +31,7 @@ class GCSubtraction(Method):
         Param("seed", 5.0, "Hysteresis high threshold on the GC contrast: local z-score (default) or, with Local contrast sigma = 0, the excess fraction (use ~0.5 there). Raise to be stricter.", 0.0, 10.0, False, "Seed threshold", "fraction"),
         Param("grow", 2.0, "Hysteresis low threshold (same units as seed; ~0.3 in excess-fraction mode). Lower grows objects further; too low leaks into haze.", 0.0, 10.0, False, "Grow threshold", "fraction"),
         Param("min_vol_um3", 3.0e4, "Objects smaller than this are dropped. 3e4 um3 is ~39 um across; a median GC is ~2e6 um3 (162 um).", 0.0, 1.0e8, False, "Min volume", "um3"),
-        Param("max_vol_um3", 0.0, "0 = NO LIMIT (default). Otherwise objects larger than this are dropped, e.g. merged haze. For scale: the largest GC in T1014F was ~2.2e7 um3 (349 um across); 2.5e7 only catches oversized merges.", 0.0, 1.0e11, False, "Max volume", "um3"),
+        Param("max_vol_um3", 0.0, "0 = NO LIMIT (default). Otherwise objects larger than this are dropped, e.g. merged haze. For scale: the largest GC in one mouse spleen was ~2.2e7 um3 (349 um across); 2.5e7 only catches oversized merges.", 0.0, 1.0e11, False, "Max volume", "um3"),
         Param("edge_margin_um", 30.0, "Ignore this rim just inside the tissue surface.", 0.0, 500.0, True, "Edge margin", "um"),
         Param("gain_sigma_um", 60.0, "Gaussian sigma over which the GC/reference gain is fitted (handles channel-specific shading).", 5.0, 1000.0, True, "Gain sigma", "um"),
         Param("level_sigma_um", 150.0, "Gaussian sigma of the local GC-channel level used to normalise the excess.", 10.0, 2000.0, True, "Level sigma", "um"),

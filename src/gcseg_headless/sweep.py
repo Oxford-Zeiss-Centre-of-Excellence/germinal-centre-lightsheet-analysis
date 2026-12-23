@@ -1,12 +1,12 @@
 """Parameter comparison on a few samples of a project: one run folder per (setting, sample), the user picks one.
 
-    python -m gcseg_headless sweep projects/MT26_flu.yaml --only RM-1034a RM-1034f \\
+    python -m gcseg_headless sweep projects/my_project.yaml --only sample1 sample2 \\
         --grid seed=4,5,6 --grid min_vol_um3=1e5,3e5
 
 Output: <runs_root>_sweep/<setting>/<sample>/ (run folder + objects.csv + results + XY slices) and
 <runs_root>_sweep/sweep_summary.csv (one row per setting x sample, baseline = the project's own runs). The sample YAMLs
 are NOT changed (overrides are applied in memory); put the chosen values into the manifest `params` afterwards.
-Explicitly requested comparisons only: CLAUDE.md says no parameter searches unprompted.
+A comparison aid, not an optimiser: judge the settings from the images.
 """
 import csv
 import itertools

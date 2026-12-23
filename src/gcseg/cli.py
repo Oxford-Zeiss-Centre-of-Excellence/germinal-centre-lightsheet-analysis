@@ -1,10 +1,10 @@
 """gcseg command line.
 
   gcseg list
-  gcseg run --input data/M434F.tif --method gc_subtraction [--param seed=1.2 ...] [--bin 4]
+  gcseg run --input data/sample1.tif --method gc_subtraction [--param seed=1.2 ...] [--bin 4]
             [--no-fullres] [--out DIR] [--level N (zarr)]
 
-Outputs go to the same-name folder next to the input (data/M434F/): binary masks (0/255 TIFF),
+Outputs go to the same-name folder next to the input (data/sample1/): binary masks (0/255 TIFF),
 binned labels, MIP thumbnails, and a params JSON.
 """
 import argparse

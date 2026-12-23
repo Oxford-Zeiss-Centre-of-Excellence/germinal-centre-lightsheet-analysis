@@ -1,0 +1,21 @@
+# Project manifest: one file describes a whole dataset. This one runs the example sample; copy it for your own data:
+#     cp projects/example.yaml projects/my_project.yaml
+# Relative paths are relative to the repository. Every key is explained in docs/guide/1-prepare-data.md.
+
+project: example
+source_root: data                  # folder with the raw data; each sample's `source` is inside it
+data_root: data/example            # written here: <id>/<id>.ome.zarr (converted image) + <id>.gcseg.yaml (parameters)
+runs_root: runs/example            # written here: results
+
+channels: {gc: 2, ref: 1}          # which channel (1 = first) shows the GCs, and which is the reference
+
+params:                            # settings used in the paper; anything not listed keeps the method default
+  seed: 4.0                        # detection threshold: higher = fewer, brighter GCs
+  min_vol_um3: 3.0e+5              # drop objects smaller than this (~83 um across)
+
+samples:
+  - {id: example, group: demo, source: example_spleen.tif}
+  # - id: sample2
+  #   group: treated
+  #   source: sample2_slices       # a folder with one OME-TIFF per channel and plane also works
+  #   calibration_um: [2.0, 4.794, 4.794]   # only if the voxel size (z, y, x) in the file is wrong or missing

@@ -84,7 +84,7 @@ def test_runner_slabbing_does_not_change_result(phantom):
 
 
 def test_broad_gc_channel_haze_is_not_segmented(phantom):
-    """Regression (T1014F core cavity): a broad region where ch1 is dim but ch2 is not (so the local gain cannot be
+    """Regression (core cavity of a real spleen): a broad region where ch1 is dim but ch2 is not (so the local gain cannot be
     fitted there and the subtraction leaves a plateau) must not become an object; the compact GCs must still be found."""
     ch1, ch2, truth = phantom
     ch1 = ch1.astype(np.float32).copy()

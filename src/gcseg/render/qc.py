@@ -1,6 +1,6 @@
 """qc.html: one self-contained QC page per runs root (project), for checking a batch before delivery.
 
-    python -m gcseg_headless qc runs/MT26_flu [--reference runs/TT26/summary.csv]
+    python -m gcseg_headless qc runs/my_project [--reference runs/earlier_project/summary.csv]
 
 Top: one row per sample (count, GC-sized count, GC / spleen %, spleen volume, flagged), values outside the reference
 batch's range highlighted; group means. Below: per sample the ortho outline + raw projections, the first montage
@@ -15,7 +15,7 @@ import json
 import math
 import os
 
-GC_SIZED_UM3 = 1e6            # ~124 um equivalent diameter: "GC-sized" vs small fragments (TT26 median ~2e6 um3)
+GC_SIZED_UM3 = 1e6            # ~124 um equivalent diameter: "GC-sized" vs small fragments (a typical median GC is ~2e6 um3)
 COLUMNS = [                   # key, label, format, compared to the reference range
     ("n_gc", "GCs", "%d", True),
     ("n_gc_sized", "GC-sized (>=1e6 um3)", "%d", True),

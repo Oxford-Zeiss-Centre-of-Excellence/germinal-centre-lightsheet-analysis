@@ -21,7 +21,7 @@ def write_slices(folder, chans):
     nz, ny, nx = chans[0].shape
     for c, vol in enumerate(chans):
         for z in range(nz):
-            p = os.path.join(folder, "12-00-00_RM-1_x-LR_UltraII_C%02d_xyz-Table Z%04d.ome.tif" % (c, z))
+            p = os.path.join(folder, "12-00-00_raw1_x-LR_UltraII_C%02d_xyz-Table Z%04d.ome.tif" % (c, z))
             tifffile.imwrite(p, vol[z].astype(np.uint16), description=OME.format(x=nx, y=ny, z=nz), metadata=None)
     return folder
 
@@ -32,7 +32,7 @@ def slices(phantom, tmp_path_factory):
     up = lambda a: np.repeat(np.repeat(np.repeat(a, 2, 0), 2, 1), 2, 2)
     chans = [up(ch1), up(ch2)]
     root = tmp_path_factory.mktemp("raw")
-    return write_slices(str(root / "RM-1"), chans), chans
+    return write_slices(str(root / "raw1"), chans), chans
 
 
 def test_slice_folder_converts_with_ome_voxel_and_pyramid(slices, tmp_path):
@@ -69,7 +69,7 @@ def test_batch_converts_segments_and_writes_group_summary(slices, tmp_path):
     m = {"project": "P", "source_root": os.path.dirname(folder), "data_root": str(tmp_path / "data"),
          "runs_root": str(tmp_path / "runs"), "channels": {"gc": 2, "ref": 1}, "params": FAST_PARAMS,
          "framework": {"slab_z": 24},
-         "samples": [{"id": "A", "group": "TATO", "source": "RM-1"}, {"id": "B", "group": "MFAT", "source": "nope"}]}
+         "samples": [{"id": "A", "group": "control", "source": "raw1"}, {"id": "B", "group": "treated", "source": "nope"}]}
     man = str(tmp_path / "P.yaml")
     with open(man, "w") as f:
         yaml.safe_dump(m, f)
@@ -82,12 +82,12 @@ def test_batch_converts_segments_and_writes_group_summary(slices, tmp_path):
     cfg = yaml.safe_load(open(str(tmp_path / "data" / "A" / "A.gcseg.yaml")))
     assert cfg["channels"] == {"gc": 2, "ref": 1} and cfg["calibration_um"] == [1.0, 2.4, 2.4]
     res = json.load(open(str(tmp_path / "runs" / "A" / "results.json")))
-    assert res["group"] == "TATO" and res["project"] == "P" and res["n_gc"] >= 1
+    assert res["group"] == "control" and res["project"] == "P" and res["n_gc"] >= 1
     with open(str(tmp_path / "runs" / "summary.csv")) as f:
         rows = list(csv.DictReader(f))
-    assert rows[0]["group"] == "TATO" and list(rows[0])[:2] == ["sample", "group"]
+    assert rows[0]["group"] == "control" and list(rows[0])[:2] == ["sample", "group"]
     page = open(str(tmp_path / "runs" / "qc.html"), encoding="utf-8").read()   # batch ends with the QC page
-    assert 'href="#A"' in page and "TATO" in page and "A/ortho_labels.png" in page and "not segmented yet: B" in page
+    assert 'href="#A"' in page and "control" in page and "A/ortho_labels.png" in page and "not segmented yet: B" in page
     from gcseg.render import qc
     qc.render(str(tmp_path / "runs"), reference=[str(tmp_path / "runs" / "summary.csv")])   # self-reference: no flags
     assert 'class="hi"><' not in open(str(tmp_path / "runs" / "qc.html"), encoding="utf-8").read().split("<h2")[0]
@@ -98,14 +98,14 @@ def test_batch_converts_segments_and_writes_group_summary(slices, tmp_path):
 
 
 def test_manifest_calibration_overrides_wrong_file_metadata(slices, tmp_path):
-    """17 Nov MT26 case: the file says 2.4 um but the true pixel is 3.0 um -> zarr scales + YAML follow the manifest,
+    """The file says 2.4 um but the true pixel is 3.0 um -> zarr scales + YAML follow the manifest,
     also for a sample converted (and its YAML written) before the calibration was known."""
     import yaml
     import zarr
     from gcseg_headless.batch import run_batch
     folder, _ = slices
     m = {"project": "P", "source_root": os.path.dirname(folder), "data_root": str(tmp_path / "data"),
-         "runs_root": str(tmp_path / "runs"), "samples": [{"id": "A", "group": "G", "source": "RM-1"}]}
+         "runs_root": str(tmp_path / "runs"), "samples": [{"id": "A", "group": "G", "source": "raw1"}]}
     man = str(tmp_path / "P.yaml")
 
     def scale(k):
@@ -124,6 +124,31 @@ def test_manifest_calibration_overrides_wrong_file_metadata(slices, tmp_path):
     assert scale(0) == [1.0, 3.0, 3.0] and scale(1) == [2.0, 6.0, 6.0] and cal() == [1.0, 3.0, 3.0]
 
 
+def test_relative_manifest_paths_are_relative_to_the_repo(tmp_path, monkeypatch):
+    import yaml
+    from gcseg_headless.batch import REPO, load_manifest
+    man = str(tmp_path / "P.yaml")
+    m = {"project": "P", "source_root": "data", "data_root": "data/P", "runs_root": "runs/P", "deliver_to": "out",
+         "samples": [{"id": "A", "source": "a.tif"}]}
+    yaml.safe_dump(m, open(man, "w"))
+    monkeypatch.chdir(tmp_path)
+    got = load_manifest(man)
+    assert [got[k] for k in ("source_root", "data_root", "runs_root", "deliver_to")] == [
+        os.path.join(REPO, p) for p in ("data", "data/P", "runs/P", "out")]
+    m.update(source_root=str(tmp_path))
+    del m["deliver_to"]
+    yaml.safe_dump(m, open(man, "w"))
+    got = load_manifest(man)
+    assert got["source_root"] == str(tmp_path) and "deliver_to" not in got                  # absolute kept, optional
+
+
+def test_example_manifest_is_valid():
+    from gcseg import get_method
+    from gcseg_headless.batch import REPO, load_manifest
+    m = load_manifest(os.path.join(REPO, "projects", "example.yaml"))
+    assert get_method("gc_subtraction").validate(m["params"])["seed"] == 4.0
+
+
 def test_publish_as_folders_unpacks_each_zip_and_skips_unchanged(tmp_path):
     import zipfile
     from gcseg_headless.batch import publish
@@ -134,7 +159,7 @@ def test_publish_as_folders_unpacks_each_zip_and_skips_unchanged(tmp_path):
         z.writestr("A/results.txt", "3 GCs")
         z.writestr("A/montage/montage_001.png", b"png")
         z.writestr("all_samples_summary.csv", "x")
-    dest = tmp_path / "rfs dest"
+    dest = tmp_path / "share dest"
     m = {"deliver_to": str(dest), "runs_root": str(runs), "publish_as": "folders"}
     logs = []
     publish(m, logs.append)
@@ -157,7 +182,7 @@ def test_sweep_overrides_in_memory_and_summarises(slices, tmp_path):
     folder, _ = slices
     m = {"project": "P", "source_root": os.path.dirname(folder), "data_root": str(tmp_path / "data"),
          "runs_root": str(tmp_path / "runs"), "channels": {"gc": 2, "ref": 1}, "params": FAST_PARAMS,
-         "framework": {"slab_z": 24}, "samples": [{"id": "A", "group": "G", "source": "RM-1"}]}
+         "framework": {"slab_z": 24}, "samples": [{"id": "A", "group": "G", "source": "raw1"}]}
     man = str(tmp_path / "P.yaml")
     yaml.safe_dump(m, open(man, "w"))
     run_batch(man, until="convert", log=lambda s: None)

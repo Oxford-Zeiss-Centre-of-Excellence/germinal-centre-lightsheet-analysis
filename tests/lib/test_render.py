@@ -79,13 +79,13 @@ def test_run_folder_named_by_sample_and_replaced_on_rerun(tmp_path):
     root = str(tmp_path / "runs")
     lab = np.zeros((4, 5, 6), np.uint16)
     lab[1:3, 1:3, 1:3] = 1
-    a = runs.save_run(lab, {"method": "m", "sample": "M434F"}, root=root)
-    assert os.path.basename(a) == "M434F"
+    a = runs.save_run(lab, {"method": "m", "sample": "S1"}, root=root)
+    assert os.path.basename(a) == "S1"
     open(os.path.join(a, "stale.png"), "w").close()
     time.sleep(0.05)
-    b = runs.save_run(lab * 2, {"method": "m", "sample": "T1014F"}, root=root)
+    b = runs.save_run(lab * 2, {"method": "m", "sample": "S2"}, root=root)
     time.sleep(0.05)
-    assert runs.save_run(lab, {"method": "m", "sample": "M434F"}, root=root) == a
+    assert runs.save_run(lab, {"method": "m", "sample": "S1"}, root=root) == a
     assert not os.path.exists(os.path.join(a, "stale.png"))          # whole folder replaced
     assert runs.latest_run(root) == a and os.path.isdir(b)            # newest written, not name order
     os.makedirs(os.path.join(root, "notes"))

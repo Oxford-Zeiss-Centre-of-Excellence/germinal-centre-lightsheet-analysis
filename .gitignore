@@ -1,24 +1,27 @@
-# raw / derived imaging data (hundreds of GB) and videos
+# imaging data, runs and videos
 data/
+runs/
 Videos/
 *.tif
 *.tiff
 *.zarr/
 *.npz
 *.npy
-
-# environments / caches
-.pixi/
-__pycache__/
-*.egg-info/
-.pytest_cache/
-.claude/
-
-# third-party reference material (ZEISS sample scripts) - keep out of the repo
 *.zip
-cellpose_*
+
+# project manifests hold local paths and sample ids; only the template is tracked
+projects/*
+!projects/example.yaml
+
+# local notes and drafts, not part of the public repository
+internal/
+manuscript/
 .scratch/
+
+# environments, caches, built docs
+.pixi/
+.claude/
+.pytest_cache/
 __pycache__/
 *.egg-info/
-runs/
 site/
